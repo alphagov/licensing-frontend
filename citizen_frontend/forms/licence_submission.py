@@ -109,7 +109,8 @@ class ApplicationSubmissionForm(forms.Form):
                 ),
                 validators=[
                     FileExtensionValidator(allowed_extensions=accepted_file_extensions),
-                    validate_max_file_size,
+                    # Hardcoded max mb size
+                    validate_max_file_size(10),
                     validate_accepted_mime_type,
                 ],
             )

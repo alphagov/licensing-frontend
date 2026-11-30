@@ -54,7 +54,7 @@ def detect_ooxml(uploaded_file):
 
 
 #     Current app has max_mb in both a config and hardcoded
-def validate_max_file_size(max_mb: int = 10):
+def validate_max_file_size(max_mb):
     max_bytes = max_mb * 1024 * 1024
 
     def validator(uploaded_file):
