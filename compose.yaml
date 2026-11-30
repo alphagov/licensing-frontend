@@ -58,7 +58,7 @@ services:
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-test-bucket}
       S3_ENDPOINT_URL: http://ministack:4566
-      VIRUS_SCANNER_HOST: http://clamav
+      VIRUS_SCANNER_HOST: clamav
       VIRUS_SCANNER_PORT: 3310
     ports:
       - ${CITIZEN_FRONTEND_PORT:-8000}:${CITIZEN_FRONTEND_PORT:-8000}
