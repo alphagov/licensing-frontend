@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 import pytest
+from common.services.virus_scanner import ScanResult
 from conftest import TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponseRedirect
@@ -55,8 +56,12 @@ mock_application = Application(
 
 
 @pytest.fixture
-def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo):
+def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo, mocker, mock_virus_scanner):
+    mocker.patch(
+        "citizen_frontend.services.application_submission.VirusScanner.scan_file", return_value=ScanResult.CLEAN
+    )
     service = ApplicationSubmission(mock_application)
+    service.virus_scanner.scan_file.return_value = ScanResult.CLEAN
     yield service
 
 
@@ -72,6 +77,7 @@ def test_application_form_submission_happy_path(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_no_fee,
     submit_url_path,
+    application_submission_service,
 ):
     mock_redirect = mocker.patch(
         "citizen_frontend.controllers.application_form_controller.redirect",
@@ -208,6 +214,7 @@ def test_licence_application_form_submission_throws_500_response_on_error(
     submit_url_path,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_no_fee,
+    application_submission_service,
 ):
     mock_call = mocker.patch("citizen_frontend.controllers.application_form_controller.ApplicationSubmission.submit")
     mock_call.side_effect = LicenceSubmissionError("Failed to upload document")

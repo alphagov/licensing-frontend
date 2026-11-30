@@ -48,6 +48,7 @@ def test_is_accepted_mime_type_returns_true_ooxml_file(valid_docx_bytes):
 
 
 def test_is_accepted_mime_type_raises_error_zip_file(sample_zip_bytes):
+    test_file = SimpleUploadedFile(name="test.zip", content_type="application/zip", content=sample_zip_bytes.read())
     with pytest.raises(ValidationError) as e:
-        validate_accepted_mime_type(sample_zip_bytes)
-    assert e.value.args[0] == "File is not accepted"
+        validate_accepted_mime_type(test_file)
+    assert e.value.args[0] == f"File {test_file.name} is not of an accepted file type"

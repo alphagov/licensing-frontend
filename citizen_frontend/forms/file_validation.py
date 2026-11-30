@@ -40,7 +40,7 @@ def validate_accepted_mime_type(file_object: SimpleUploadedFile) -> None:
         detected_mime_type = magic.from_buffer(sample, mime=True)
 
     if detected_mime_type not in accepted_mime_types:
-        raise ValidationError(f"File: {file_object.name} is not of an accepted file type")
+        raise ValidationError(f"File {file_object.name} is not of an accepted file type")
     file_object.seek(0)
 
 
@@ -50,4 +50,4 @@ def detect_ooxml(file_object):
         for key, value in OFFICE_CONTENT_TO_MIME.items():
             if key in entries:
                 return value
-        raise ValidationError(f"File: {file_object.name} is not of an accepted file type")
+        raise ValidationError(f"File {file_object.name} is not of an accepted file type")

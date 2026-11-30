@@ -19,6 +19,7 @@ from common.models.licence import AdministrativeArea, Licence, LicenceForm, Lice
 from common.models.licence_application import ApplicationStatus, LicenceApplication, Service, SupportingDocument
 from common.models.payment import Payment, PaymentStatus
 from common.models.shared_models import PaymentAmount, SupportingDocumentDefinition
+from common.services.virus_scanner import VirusScanner
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import now
@@ -530,3 +531,12 @@ def session_client(client, settings):
     session["applicationReferenceNumbers"] = ["ApplicationRef1", "ApplicationRef2", "ApplicationRef3"]
     session.save()
     return client
+
+
+@pytest.fixture
+def mock_virus_scanner(mocker):
+    mock_connection = mocker.patch("clamd.ClamdNetworkSocket")
+    scanner = VirusScanner()
+    mocker.patch.object(scanner, "connection", return_value=mock_connection)
+    mocker.patch.object(scanner, "is_available", return_value=True)
+    yield scanner

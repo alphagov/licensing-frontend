@@ -96,7 +96,6 @@ def generate_application_form(
             context={"message": "Failed to submit application"},
             status=500,
         )
-    # TODO do we want a decorator to catch unhandled exceptions and what should we return
     except Exception as e:
         logger.error(e)
         raise Http404("Incorrect licence, or authority does not exist") from e

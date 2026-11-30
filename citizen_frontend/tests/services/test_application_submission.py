@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import pytest
 from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
+from common.services.virus_scanner import ScanResult
 from conftest import (
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_NO_FEE,
@@ -57,30 +58,36 @@ def mock_application():
 
 
 @pytest.fixture
-def application_submission(mock_s3_service, mocker, mock_application, mock_uuid):
+def application_submission(mock_s3_service, mocker, mock_application, mock_uuid, mock_virus_scanner):
     service = ApplicationSubmission(mock_application)
     mocker.patch.object(service, "licence_application_repository")
+    mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
     yield service
 
 
 @pytest.fixture
-def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_service):
+def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_service, mock_virus_scanner):
     ni_application = deepcopy(mock_application)
     ni_application.authority.countries[0] = "NI"
+
     service = ApplicationSubmission(ni_application)
 
     mocker.patch.object(service, "licence_application_repository")
+    mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
     yield service
 
 
 def test_application_submission_uploads_submitted_forms_to_s3(
-    mock_s3, application_submission, mock_uuid, mock_s3_client
+    mock_s3, application_submission, mock_uuid, mock_s3_client, mocker
 ):
+    application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
     mock_file_upload = SimpleUploadedFile(
         name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
     )
 
     application_submission._upload_document(mock_file_upload, f"{TEST_UUID}/{mock_file_upload.name}")
+
+    application_submission.virus_scanner.scan_file.assert_called()
 
     file = mock_s3_client.get_object(
         Bucket="test-bucket",
@@ -192,10 +199,6 @@ def test_submit_creates_new_entry_in_licence_applications(application_submission
         application_submission=application_submission.application,
         expected_processing_date=application_submission.expected_processing_date,
     )
-
-
-def test_submit_creates_new_entry_in_licence_applications_no_fee_posted_documents():
-    pass
 
 
 def test_calculate_expected_processing_date_only_working_days_false(application_submission):
