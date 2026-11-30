@@ -30,24 +30,35 @@ accepted_mime_types = [
 ]
 
 
-def validate_accepted_mime_type(file_object: SimpleUploadedFile) -> None:
-    file_object.seek(0)
+def validate_accepted_mime_type(upload_file: SimpleUploadedFile) -> None:
+    upload_file.seek(0)
 
-    if zipfile.is_zipfile(file_object):
-        detected_mime_type = detect_ooxml(file_object)
+    if zipfile.is_zipfile(upload_file):
+        detected_mime_type = detect_ooxml(upload_file)
     else:
-        sample = file_object.read(4096)
+        sample = upload_file.read(4096)
         detected_mime_type = magic.from_buffer(sample, mime=True)
 
     if detected_mime_type not in accepted_mime_types:
-        raise ValidationError(f"File {file_object.name} is not of an accepted file type")
-    file_object.seek(0)
+        raise ValidationError(f"File {upload_file.name} is not of an accepted file type")
+    upload_file.seek(0)
 
 
-def detect_ooxml(file_object):
-    with zipfile.ZipFile(file_object, "r") as zf:
+def detect_ooxml(uploaded_file):
+    with zipfile.ZipFile(uploaded_file, "r") as zf:
         entries = set(zf.namelist())
         for key, value in OFFICE_CONTENT_TO_MIME.items():
             if key in entries:
                 return value
-        raise ValidationError(f"File {file_object.name} is not of an accepted file type")
+        raise ValidationError(f"File {uploaded_file.name} is not of an accepted file type")
+
+
+#     Current app has max_mb in both a config and hardcoded
+def validate_max_file_size(max_mb: int = 10):
+    max_bytes = max_mb * 1024 * 1024
+
+    def validator(uploaded_file):
+        if uploaded_file.size > max_bytes:
+            raise ValidationError(f"File must be {max_mb} MB or smaller.")
+
+    return validator

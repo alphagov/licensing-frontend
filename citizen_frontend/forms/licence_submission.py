@@ -8,7 +8,7 @@ from django.core.validators import FileExtensionValidator
 from django.template.loader import render_to_string
 
 from citizen_frontend.enums.accepted_file_extension import SupportedDocumentFileExtensions
-from citizen_frontend.forms.file_validation import validate_accepted_mime_type
+from citizen_frontend.forms.file_validation import validate_accepted_mime_type, validate_max_file_size
 
 logger = logging.getLogger(__name__)
 logger.level = logging.INFO
@@ -109,6 +109,7 @@ class ApplicationSubmissionForm(forms.Form):
                 ),
                 validators=[
                     FileExtensionValidator(allowed_extensions=accepted_file_extensions),
+                    validate_max_file_size,
                     validate_accepted_mime_type,
                 ],
             )
