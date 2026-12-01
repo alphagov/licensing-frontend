@@ -63,7 +63,9 @@ class LicenceApplicationRepository:
                 service=service,
                 has_tacit_consent=application_submission.customisation.has_tacit_consent,
                 is_fee_required=application_submission.customisation.is_fee_required,
-                required_payment_amount=PaymentAmount(),
+                required_payment_amount=application_submission.customisation.fixed_fee_amount
+                if has_fixed_fee_amount
+                else PaymentAmount(),
                 supporting_documents=supporting_documents,
                 has_variable_fee=application_submission.customisation.is_fee_required and not has_fixed_fee_amount,
                 application_status=ApplicationStatus(),
