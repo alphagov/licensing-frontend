@@ -93,7 +93,7 @@ def generate_application_form(
         return render(
             request=request,
             template_name="citizen_frontend/error.html",
-            context={"message": "Failed to submit application"},
+            context={"message": e.args},
             status=500,
         )
     except Exception as e:

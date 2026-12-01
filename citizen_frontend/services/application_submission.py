@@ -27,8 +27,6 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-# TODO do we squash these two objects together...?
-#  No this is the input object
 @dataclass
 class Application:
     files: dict[str, SimpleUploadedFile]
@@ -149,7 +147,6 @@ class ApplicationSubmission:
             ),
         )
 
-    # TODO these should probably live on the interaction customisation model
     def _calculate_expected_processing_date(
         self,
     ) -> datetime.date:
