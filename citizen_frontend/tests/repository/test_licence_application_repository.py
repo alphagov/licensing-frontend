@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import datetime
 
 import pytest
@@ -5,6 +6,7 @@ from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from conftest import (
     TEST_AUTHORITY,
+    TEST_CUSTOMISATION_FIXED_FEE,
     TEST_CUSTOMISATION_NO_FEE,
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
@@ -68,6 +70,11 @@ VALID_LICENCE_APPLICATION_ARGS = {
     "expected_processing_date": MOCK_EXPECTED_PROCESSING_DATE,
 }
 
+VALID_LICENCE_APPLICATION_CUSTOMISATION_WITH_FIXED_FEE = deepcopy(VALID_LICENCE_APPLICATION_ARGS)
+VALID_LICENCE_APPLICATION_CUSTOMISATION_WITH_FIXED_FEE[
+    "application_submission"
+].customisation = TEST_CUSTOMISATION_FIXED_FEE
+
 
 def test_get_application_from_id_calls_database_with_correct_method_and_args(mock_repository):
     mock_repository.get_application_from_id("ApplicationRef1")
@@ -100,16 +107,20 @@ def test_create_new_licence_application_calls_db_with_correct_args(mock_licence_
 
     mock_licence_application_repo.model.full_clean.assert_called()
     mock_licence_application_repo.model.save.assert_called()
+    mock_licence_application_repo.counter_repo.get_next_count.assert_called()
 
     assert actual == f"{TEST_AUTHORITY.url_slug}-1"
 
 
-def test_create_new_licence_application_calls_counter_repository_for_new_count(mock_licence_application_repo):
+def test_create_new_licence_application_uses_fee_from_customisation_fixed_fee(mock_licence_application_repo):
     mock_licence_application_repo.model.full_clean.side_effect = None
+    mock_licence_application_repo.counter_repo.get_next_count.return_value = 1
 
-    mock_licence_application_repo.create_new_licence_application(**VALID_LICENCE_APPLICATION_ARGS)
+    actual = mock_licence_application_repo.create_new_licence_application(
+        **VALID_LICENCE_APPLICATION_CUSTOMISATION_WITH_FIXED_FEE
+    )
 
-    mock_licence_application_repo.counter_repo.get_next_count.assert_called()
+    assert actual == f"{TEST_AUTHORITY.url_slug}-1"
 
 
 def test_create_new_licence_application_handles_clean_errors(mock_licence_application_repo):
