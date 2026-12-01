@@ -98,4 +98,9 @@ def generate_application_form(
         )
     except Exception as e:
         logger.error(e)
-        raise Http404("Incorrect licence, or authority does not exist") from e
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": "An unexpected error occurred"},
+            status=500,
+        )
