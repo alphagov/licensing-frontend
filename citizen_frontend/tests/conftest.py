@@ -10,15 +10,17 @@ from bs4 import BeautifulSoup
 from bson import ObjectId
 from common.enums.countries import Countries
 from common.enums.interaction_id_codes import InteractionIdCodes
+from common.enums.payment_providers import PaymentProviders
 from common.enums.payment_status import PaymentStatuses
 from common.enums.virus_check_status import VirusCheckStatus
 from common.models.authority import Authority, ContactInformation, LicenceDetail
+from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation, InteractionCustomisation
 from common.models.licence import AdministrativeArea, Licence, LicenceForm, LicenceInteraction
 from common.models.licence_application import ApplicationStatus, LicenceApplication, Service, SupportingDocument
 from common.models.payment import Payment, PaymentStatus
-from common.models.shared_models import PaymentAmount, SupportingDocumentDefinition
+from common.models.shared_models import PaymentAccount, PaymentAmount, SupportingDocumentDefinition
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import now
@@ -49,6 +51,8 @@ TEST_INTERACTION_SUB_ID_INT = 2
 TEST_INTERACTION_ID = 14
 TEST_LICENCE_CODE = "1234-5-6"
 TEST_SNAC_CODE = "SNAC"
+TEST_UUID = UUID("f47ac10b-58cc-4372-a567-0e02b2c3d479")
+TEST_OBJECT_ID = ObjectId("50c8520393867870cb0d775f")
 
 
 TEST_TEMP_EVENT_APPLY_URL = (
@@ -67,10 +71,6 @@ TEST_FOOD_PREMISES_APPLY_FORM_URL = (
     f"/{SERVICE_SLUG}/{FOOD_PREMISES_APPLICATION_SLUG}/"
     f"{TEST_AUTH_SLUG}/{TEST_INTERACTION}-{TEST_INTERACTION_SUB_ID}/form"
 )
-
-TEST_UUID = UUID("f47ac10b-58cc-4372-a567-0e02b2c3d479")
-
-TEST_OBJECT_ID = ObjectId("50c8520393867870cb0d775f")
 
 
 @pytest.fixture
@@ -471,6 +471,21 @@ TEST_PAYMENT = Payment(
     transaction_id="test transaction id",
     callback_url="https://example.com",
     request_url="https://example.com",
+)
+
+TEST_PAYMENT_ACCOUNT = PaymentAccount(
+    name="Test Payment Account",
+    provider_specific_code_A="CODE_A",
+    provider_specific_code_B="CODE_B",
+    provider_specific_code_C="CODE_C",
+    provider_specific_code_D="CODE_D",
+    account_id=TEST_OBJECT_ID,
+)
+
+
+TEST_AUTHORITY_PAYMENT_ACCOUNT_WORLDPAY = AuthorityPaymentAccount(
+    payment_provider=PaymentProviders.WORLDPAY.value,
+    accounts=[TEST_PAYMENT_ACCOUNT],
 )
 
 

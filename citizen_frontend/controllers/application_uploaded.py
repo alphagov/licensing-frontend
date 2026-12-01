@@ -1,9 +1,11 @@
+from common.enums.payment_providers import PaymentProviders
 from common.models.authority import Authority
+from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
 from common.models.payment import Payment
-from common.models.shared_models import PaymentAmount
+from common.models.shared_models import PaymentAccount, PaymentAmount
 from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
@@ -12,7 +14,6 @@ import citizen_frontend.repository.interaction_customisation_repository as inter
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
 from citizen_frontend.repository.department_repository import DepartmentRepository
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
-from citizen_frontend.repository.payment_repository import PaymentRepository
 
 
 @never_cache
@@ -36,7 +37,7 @@ def application_uploaded(request):
         return render(request, "citizen_frontend/licence_submission_success_page.html", context)
 
     if application.required_payment_amount and application.required_payment_amount.pence > 0:
-        payment = create_payment(licence, customisation, application)
+        payment = new_payment(licence, customisation, application)
         context = licence_prepayment_page(licence, authority, customisation, payment)
         return render(request, "citizen_frontend/licence_application_prepayment_page.html", context)
     else:
@@ -104,16 +105,41 @@ def licence_submission_success_page(
     return context
 
 
-def create_payment(licence: Licence, customisation: Customisation, application: LicenceApplication):
-    payment_repo = PaymentRepository()
-    payment = payment_repo.create_new_payment(licence, customisation, application)
-    return payment
-
-
 def get_department(customisation: Customisation):
     department_repo = DepartmentRepository()
     department = department_repo.get_department_by_id(customisation.department)
     return department
+
+
+def new_payment(licence, customisation, application):
+    pass
+
+
+def build_provider_params(auth_account: AuthorityPaymentAccount, account: PaymentAccount):
+    provider = (auth_account.payment_provider or "").strip().lower()
+
+    if provider == PaymentProviders.WORLDPAY.value.lower():
+        return {"acctId": account.provider_specific_code_A}
+    elif provider == PaymentProviders.NORTHGATE.value.lower():
+        return {
+            "fundCode": account.provider_specific_code_A,
+            "generalLedgerCode": account.provider_specific_code_B,
+        }
+    elif provider == PaymentProviders.ACCESS_PAYSUITE.value.lower():
+        return {
+            "merchantCode": account.provider_specific_code_A,
+            "fundCode": account.provider_specific_code_B,
+            "fundCodeDescription": account.code_d or account.name,
+            "generalLedgerCode": account.provider_specific_code_C,
+        }
+    elif provider == PaymentProviders.CIVICA.value.lower():
+        return {
+            "generalLedgerCode": account.provider_specific_code_A,
+            "fundCode": account.provider_specific_code_C,
+            "vatCode": account.provider_specific_code_D,
+        }
+    else:
+        raise ValueError(f"Unsupported payment provider: {provider}")
 
 
 def mock_provide_fee_context():
