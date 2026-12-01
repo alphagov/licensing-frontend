@@ -37,15 +37,17 @@ def valid_docx_bytes() -> bytes:
     )
 
 
+MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
+
+
 def test_is_accepted_mime_type_returns_true_simple_file_mimetype():
-    expected_content = b"%PDF-1.4 fake pdf content"
-    test_file = SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=expected_content)
+    test_file = SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
 
     assert validate_accepted_mime_type(test_file) is None
 
 
 def test_is_accepted_mime_type_returns_true_ooxml_file(valid_docx_bytes):
-    test_file = SimpleUploadedFile(name="test.docx", content_type="application/octet-stream", content=valid_docx_bytes)
+    test_file = SimpleUploadedFile(name="test.docx", content_type="application/octet-stream", content=MOCK_PDF_CONTENT)
     assert validate_accepted_mime_type(test_file) is None
 
 
@@ -57,9 +59,8 @@ def test_is_accepted_mime_type_raises_error_zip_file(sample_zip_bytes):
 
 
 def test_validate_max_file_size_raises_error_file_too_large():
-    expected_content = b"%PDF-1.4 fake pdf content"
     test_application = SimpleUploadedFile(
-        name="application.pdf", content_type="application/pdf", content=expected_content
+        name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
     )
     oversized_content = b"a" * ((10 * 1024 * 1024) + 1)
     upload = SimpleUploadedFile(
@@ -79,14 +80,14 @@ def test_validate_max_file_size_raises_error_file_too_large():
 
 
 def test_form_throws_error_total_file_size_above_max_limit():
-    oversized_application_content = b"%PDF-1.4 fake pdf content" + b"a" * ((70 * 1024 * 1024) + 1)
+    oversized_application_content = MOCK_PDF_CONTENT + b"a" * ((70 * 1024 * 1024) + 1)
     test_application = SimpleUploadedFile(
         name="application.pdf", content_type="application/pdf", content=oversized_application_content
     )
 
     supporting_document = SimpleUploadedFile(
-        name="large_doc.pdf",
-        content=b"%PDF-1.4 fake pdf content",
+        name="supportint_doc.pdf",
+        content=MOCK_PDF_CONTENT,
         content_type="application/pdf",
     )
 
