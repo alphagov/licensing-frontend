@@ -44,6 +44,17 @@ def validate_accepted_mime_type(upload_file: SimpleUploadedFile) -> None:
     upload_file.seek(0)
 
 
+def validate_file_is_pdf(uploaded_file: SimpleUploadedFile) -> None:
+    uploaded_file.seek(0)
+
+    sample = uploaded_file.read(4096)
+    detected_mime_type = magic.from_buffer(sample, mime=True)
+
+    if detected_mime_type != "application/pdf":
+        raise ValidationError(f"File {uploaded_file.name} is not of a PDF file.")
+    uploaded_file.seek(0)
+
+
 def detect_ooxml(uploaded_file):
     with zipfile.ZipFile(uploaded_file, "r") as zf:
         entries = set(zf.namelist())

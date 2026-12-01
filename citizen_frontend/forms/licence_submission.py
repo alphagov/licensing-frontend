@@ -8,7 +8,11 @@ from django.core.validators import FileExtensionValidator
 from django.template.loader import render_to_string
 
 from citizen_frontend.enums.accepted_file_extension import SupportedDocumentFileExtensions
-from citizen_frontend.forms.file_validation import validate_accepted_mime_type, validate_max_file_size
+from citizen_frontend.forms.file_validation import (
+    validate_accepted_mime_type,
+    validate_file_is_pdf,
+    validate_max_file_size,
+)
 
 logger = logging.getLogger(__name__)
 logger.level = logging.INFO
@@ -38,8 +42,7 @@ class ApplicationSubmissionForm(forms.Form):
     application_upload = forms.FileField(
         help_text="Please attach the completed application form below.",
         error_messages={"required": "Please provide filled Application form in PDF format"},
-        # TODO this should only accept PDFs
-        validators=[FileExtensionValidator(allowed_extensions=["pdf"]), validate_accepted_mime_type],
+        validators=[FileExtensionValidator(allowed_extensions=["pdf"]), validate_file_is_pdf],
         label="Application Form",
         widget=forms.FileInput(
             attrs={
