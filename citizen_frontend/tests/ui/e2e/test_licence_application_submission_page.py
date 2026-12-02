@@ -25,7 +25,7 @@ def ministack_s3():
 
     yield
 
-    content = s3.list_objects(Bucket="test-bucket")["Contents"]
+    content = s3.list_objects(Bucket="test-bucket").get("Contents")
 
     for object in content:
         s3.delete_object(Bucket="test-bucket", Key=object["Key"])
@@ -136,15 +136,16 @@ def test_email_fields_show_error_email_do_not_match(page: Page):
 
 
 @pytest.mark.parametrize(
-    "url, expected_heading",
+    "url, expected_heading, has_fee",
     [
-        (f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form", "Pay the licence fee"),
-        (f"{BASE_URL}/apply-for-a-licence/premises-licence/portsmouth/change-7/form", "Thank you"),
+        (f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form", "Pay the licence fee", True),
+        (f"{BASE_URL}/apply-for-a-licence/premises-licence/portsmouth/change-7/form", "Thank you", False),
     ],
 )
-def test_form_submission_redirect_to_correct_page_with_correct_heading(page: Page, ministack_s3, url, expected_heading):
+def test_form_submission_redirect_to_correct_page_with_correct_heading(
+    page: Page, ministack_s3, url, expected_heading, has_fee
+):
     os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
-    # URL of a customisation with a fixed fee
     page.goto(url)
 
     page.get_by_test_id("email-field").fill("example@email.com")
@@ -171,4 +172,5 @@ def test_form_submission_redirect_to_correct_page_with_correct_heading(page: Pag
     # Check the newly created object against what has been filled in form
     application = LicenceApplication.objects.get(application_reference_number=application_id)
     assert application.applicant_email == "example@email.com"
+    assert application.is_fee_required is has_fee
     application.delete()
