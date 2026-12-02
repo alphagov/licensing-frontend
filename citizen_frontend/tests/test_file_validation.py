@@ -40,18 +40,18 @@ def valid_docx_bytes() -> bytes:
 MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 
-def test_is_accepted_mime_type_returns_true_simple_file_mimetype():
+def test_validate_accepted_mime_type_validates_simple_file_mimetype():
     test_file = SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
 
     assert validate_accepted_mime_type(test_file) is None
 
 
-def test_is_accepted_mime_type_returns_true_ooxml_file(valid_docx_bytes):
+def test_validate_accepted_mime_type_validates_ooxml_file(valid_docx_bytes):
     test_file = SimpleUploadedFile(name="test.docx", content_type="application/octet-stream", content=MOCK_PDF_CONTENT)
     assert validate_accepted_mime_type(test_file) is None
 
 
-def test_is_accepted_mime_type_raises_error_zip_file(sample_zip_bytes):
+def test_validate_accepted_mime_type_raises_error_zip_file(sample_zip_bytes):
     test_file = SimpleUploadedFile(name="test.zip", content_type="application/zip", content=sample_zip_bytes.read())
     with pytest.raises(ValidationError) as e:
         validate_accepted_mime_type(test_file)
