@@ -135,9 +135,17 @@ def test_email_fields_show_error_email_do_not_match(page: Page):
     expect(email_field).to_have_attribute("class", "govuk-input govuk-input--error")
 
 
-def test_form_submission(page: Page, ministack_s3):
+@pytest.mark.parametrize(
+    "url, expected_heading",
+    [
+        (f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form", "Pay the licence fee"),
+        (f"{BASE_URL}/apply-for-a-licence/premises-licence/portsmouth/change-7/form", "Thank you"),
+    ],
+)
+def test_form_submission_redirect_to_correct_page_with_correct_heading(page: Page, ministack_s3, url, expected_heading):
     os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
-    page.goto(f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form")
+    # URL of a customisation with a fixed fee
+    page.goto(url)
 
     page.get_by_test_id("email-field").fill("example@email.com")
     page.get_by_test_id("confirmation-email-field").fill("example@email.com")
@@ -158,13 +166,9 @@ def test_form_submission(page: Page, ministack_s3):
     query_params = parse_qs(parsed_url.query)
     application_id = query_params.get("id", [None])[0]
 
+    expect(page.get_by_test_id("action-heading")).to_contain_text(expected_heading)
+
     # Check the newly created object against what has been filled in form
     application = LicenceApplication.objects.get(application_reference_number=application_id)
     assert application.applicant_email == "example@email.com"
     application.delete()
-
-
-def test_redirect_after_submission_customisation_has_fee():
-    # TODO Page does not exist yet, user should be directed to pre-payment page
-    #   entry for application and payment should be created in relevant collections
-    pass
