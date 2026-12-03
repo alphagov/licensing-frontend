@@ -4,7 +4,6 @@ from copy import deepcopy
 from io import BytesIO
 
 import pytest
-import requests
 from conftest import (
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_FIXED_FEE,
@@ -20,16 +19,8 @@ from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvide
 
 
 @pytest.fixture
-def mock_session(mocker):
-    mocked_class = mocker.patch("citizen_frontend.services.pdf_generation.pdf_provider.requests.Session")
-    session = mocked_class.return_value
-    yield session
-
-
-@pytest.fixture
-def apto_pdf_provider(mocker, mock_session):
+def apto_pdf_provider():
     pdf_provider = APTOPdfProvider()
-    mocker.patch.object(pdf_provider, "session", mock_session)
     yield pdf_provider
 
 
@@ -43,7 +34,7 @@ namespaces = {
 def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
 
-    mock_post = apto_pdf_provider.session.post
+    mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
     with open("citizen_frontend/services/resources/test_forms/temporary-event-notice.pdf", "rb") as f:
         buffer = BytesIO(f.read())
@@ -85,12 +76,10 @@ def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker
     assert actual == buffer
 
 
-def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, mock_session, mocker):
+def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
 
-    session = requests.Session()
-    mocker.patch.object(apto_pdf_provider, "configure_apto_session", return_value=session)
-    mock_post = mock_session.post
+    mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
     apto_pdf_provider.flatten_pdf()
 
@@ -121,9 +110,9 @@ def test_apto_pdf_provider_uses_correct_session(apto_pdf_provider):
     assert adapter._pool_block
 
 
-def test_apto_pdf_provider_throws_error_on_non_200_response_from_apto_request(apto_pdf_provider, mock_session, mocker):
+def test_apto_pdf_provider_throws_error_on_non_200_response_from_apto_request(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
-    mock_session.post.side_effect = HTTPError
+    mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
     with pytest.raises(PDFGenerationGeneralError):
         apto_pdf_provider.request_pdf_form(

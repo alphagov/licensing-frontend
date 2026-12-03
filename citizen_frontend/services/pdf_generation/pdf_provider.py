@@ -146,6 +146,7 @@ class APTOPdfProvider(PdfProvider):
 
     def flatten_pdf(self):
 
+        response = self.session.post(url=f"{self.host}/ProcessForm.json")
         # TODO takes the bytes
         #   m = MultipartEncoder(
         #       fields={"file": ("application.pdf", bytes, "application/pdf")},
@@ -168,7 +169,7 @@ class APTOPdfProvider(PdfProvider):
 
         # TODO a non 200 response does not throw error...
         #  logged as warnings => left for the periodic jobs to pick up
-        pass
+        return response
 
 
 class MockAPTOPdfProvider(PdfProvider):
