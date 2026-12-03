@@ -19,6 +19,7 @@ from common.models.licence import AdministrativeArea, Licence, LicenceForm, Lice
 from common.models.licence_application import ApplicationStatus, LicenceApplication, Service, SupportingDocument
 from common.models.payment import Payment, PaymentStatus
 from common.models.shared_models import PaymentAmount, SupportingDocumentDefinition
+from common.services.virus_scanner import VirusScanner
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import now
@@ -34,7 +35,7 @@ from citizen_frontend.api.models.api_responses import (
 )
 from citizen_frontend.enums.licence_interactions import LicenceInteractions
 from citizen_frontend.enums.payment_type import PaymentType
-from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
+from citizen_frontend.repository.licence_application_repository import CounterRepository, LicenceApplicationRepository
 from citizen_frontend.services.document_storage import S3Service
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
@@ -121,6 +122,7 @@ def mock_s3_service(mock_s3_client):
 
 @pytest.fixture
 def mock_licence_application_repo(mocker):
+    mocker.patch.object(CounterRepository, "get_next_count", return_value=1)
     repo = LicenceApplicationRepository()
     mocker.patch.object(repo.model.objects, "get")
     mocker.patch.object(repo.model, "save")
@@ -530,3 +532,12 @@ def session_client(client, settings):
     session["applicationReferenceNumbers"] = ["ApplicationRef1", "ApplicationRef2", "ApplicationRef3"]
     session.save()
     return client
+
+
+@pytest.fixture
+def mock_virus_scanner(mocker):
+    mock_connection = mocker.patch("clamd.ClamdNetworkSocket")
+    scanner = VirusScanner()
+    mocker.patch.object(scanner, "connection", return_value=mock_connection)
+    mocker.patch.object(scanner, "is_available", return_value=True)
+    yield scanner

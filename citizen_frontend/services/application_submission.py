@@ -9,6 +9,7 @@ from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
 from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
+from common.services.virus_scanner import ScanResult, VirusScanner
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from govuk_bank_holidays.bank_holidays import BankHolidays
@@ -26,8 +27,6 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-# TODO do we squash these two objects together...?
-#  No this is the input object
 @dataclass
 class Application:
     files: dict[str, SimpleUploadedFile]
@@ -60,6 +59,7 @@ class ApplicationSubmission:
         self.expected_processing_date = self._calculate_expected_processing_date()
         self.document_store = S3Service()
         self.licence_application_repository = LicenceApplicationRepository()
+        self.virus_scanner = VirusScanner()
 
     def submit(self) -> str:
         try:
@@ -103,7 +103,12 @@ class ApplicationSubmission:
         return supporting_document_object_entries
 
     def _upload_document(self, document: SimpleUploadedFile, path: str):
-        self.document_store.store_file(path=path, file=document.file, content_type=document.content_type)
+        result = self.virus_scanner.scan_file(document.file)
+        if result == ScanResult.CLEAN:
+            document.file.seek(0)
+            self.document_store.store_file(path=path, file=document.file, content_type=document.content_type)
+        else:
+            raise LicenceSubmissionError("Virus scanning failed")
 
     def _create_supporting_document_entry_objects(self) -> list[SupportingDocument]:
 
@@ -142,7 +147,6 @@ class ApplicationSubmission:
             ),
         )
 
-    # TODO these should probably live on the interaction customisation model
     def _calculate_expected_processing_date(
         self,
     ) -> datetime.date:

@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 import pytest
+from common.services.virus_scanner import ScanResult, VirusScanner
 from conftest import TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponseRedirect
@@ -55,8 +56,19 @@ mock_application = Application(
 
 
 @pytest.fixture
-def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo):
+def mock_scanner(mocker):
+    scanner = mocker.MagicMock(spec=VirusScanner)
+    scanner.is_available = True
+    scanner.ping.return_value = True
+    scanner.scan_file.return_value = ScanResult.CLEAN
+    mocker.patch("citizen_frontend.services.application_submission.VirusScanner", return_value=scanner)
+    yield scanner
+
+
+@pytest.fixture
+def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo, mocker, mock_scanner):
     service = ApplicationSubmission(mock_application)
+    mocker.patch.object(service, "licence_application_repository", mock_licence_application_repo)
     yield service
 
 
@@ -72,6 +84,7 @@ def test_application_form_submission_happy_path(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_no_fee,
     submit_url_path,
+    application_submission_service,
 ):
 
     expected_application_reference_number = f"{TEST_AUTHORITY.url_slug}-1"
@@ -111,6 +124,36 @@ def test_application_form_submission_happy_path(
 
     assert expected_application_reference_number in session_client.session["applicationReferenceNumbers"]
     mock_redirect.assert_called_with(expected_redirect_url)
+
+
+def test_licence_application_form_submission_throws_500_response_on_error(
+    session_client,
+    mocker,
+    submit_url_path,
+    mock_get_licence_interaction_context,
+    mock_find_published_customisation_with_no_fee,
+    application_submission_service,
+):
+    mock_call = mocker.patch("citizen_frontend.controllers.application_form_controller.ApplicationSubmission.submit")
+    mock_call.side_effect = LicenceSubmissionError("Failed to upload document")
+
+    response = session_client.post(
+        submit_url_path(),
+        data={
+            "email": "anemail@example.com",
+            "confirmation_email": "anemail@example.com",
+            "application_upload": SimpleUploadedFile(
+                name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
+            ),
+            "supporting_document_0": SimpleUploadedFile(
+                name="supporting_document_0.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
+            ),
+            "declaration": "on",
+            "will_submit_by_post": "off",
+        },
+    )
+
+    assert response.status_code == 500
 
 
 def test_submit_uploads_application_documents_to_s3_when_postal_is_not_allowed(
@@ -203,32 +246,3 @@ def test_submit_uploads_supporting_documents_to_s3_when_postal_is_allowed_will_p
 
     assert application_form.read() == MOCK_PDF_CONTENT
     assert supporting_document.read() == MOCK_PDF_CONTENT
-
-
-def test_licence_application_form_submission_throws_500_response_on_error(
-    session_client,
-    mocker,
-    submit_url_path,
-    mock_get_licence_interaction_context,
-    mock_find_published_customisation_with_no_fee,
-):
-    mock_call = mocker.patch("citizen_frontend.controllers.application_form_controller.ApplicationSubmission.submit")
-    mock_call.side_effect = LicenceSubmissionError("Failed to upload document")
-
-    response = session_client.post(
-        submit_url_path(),
-        data={
-            "email": "anemail@example.com",
-            "confirmation_email": "anemail@example.com",
-            "application_upload": SimpleUploadedFile(
-                name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-            ),
-            "supporting_document_0": SimpleUploadedFile(
-                name="supporting_document_0.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-            ),
-            "declaration": "on",
-            "will_submit_by_post": "off",
-        },
-    )
-
-    assert response.status_code == 500
