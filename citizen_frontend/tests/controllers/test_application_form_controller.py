@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 import pytest
-from common.services.virus_scanner import ScanResult
+from common.services.virus_scanner import ScanResult, VirusScanner
 from conftest import TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponseRedirect
@@ -56,12 +56,19 @@ mock_application = Application(
 
 
 @pytest.fixture
-def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo, mocker, mock_virus_scanner):
-    mocker.patch(
-        "citizen_frontend.services.application_submission.VirusScanner.scan_file", return_value=ScanResult.CLEAN
-    )
+def mock_scanner(mocker):
+    scanner = mocker.MagicMock(spec=VirusScanner)
+    scanner.is_available = True
+    scanner.ping.return_value = True
+    scanner.scan_file.return_value = ScanResult.CLEAN
+    mocker.patch("citizen_frontend.services.application_submission.VirusScanner", return_value=scanner)
+    yield scanner
+
+
+@pytest.fixture
+def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo, mocker, mock_scanner):
     service = ApplicationSubmission(mock_application)
-    service.virus_scanner.scan_file.return_value = ScanResult.CLEAN
+    mocker.patch.object(service, "licence_application_repository", mock_licence_application_repo)
     yield service
 
 
