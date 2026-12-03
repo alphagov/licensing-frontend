@@ -86,12 +86,15 @@ def test_application_form_submission_happy_path(
     submit_url_path,
     application_submission_service,
 ):
-    mock_redirect = mocker.patch(
-        "citizen_frontend.controllers.application_form_controller.redirect",
-        return_value=HttpResponseRedirect(reverse("application_uploaded", query={"id": TEST_UUID})),
-    )
 
     expected_application_reference_number = f"{TEST_AUTHORITY.url_slug}-1"
+    mock_redirect = mocker.patch(
+        "citizen_frontend.controllers.application_form_controller.redirect",
+        return_value=HttpResponseRedirect(
+            reverse("application_uploaded", query={"id": expected_application_reference_number})
+        ),
+    )
+
     mocker.patch(
         "citizen_frontend.controllers.application_form_controller.ApplicationSubmission.submit",
     ).return_value = expected_application_reference_number
