@@ -93,10 +93,14 @@ def generate_application_form(
         return render(
             request=request,
             template_name="citizen_frontend/error.html",
-            context={"message": "Failed to submit application"},
+            context={"message": e.args},
             status=500,
         )
-    # TODO do we want a decorator to catch unhandled exceptions and what should we return
     except Exception as e:
         logger.error(e)
-        raise Http404("Incorrect licence, or authority does not exist") from e
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": "An unexpected error occurred"},
+            status=500,
+        )
