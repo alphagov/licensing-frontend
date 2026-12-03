@@ -27,9 +27,9 @@ def mock_session(mocker):
 
 
 @pytest.fixture
-def apto_pdf_provider(mocker):
+def apto_pdf_provider(mocker, mock_session):
     pdf_provider = APTOPdfProvider()
-
+    mocker.patch.object(pdf_provider, "session", mock_session)
     yield pdf_provider
 
 
@@ -40,12 +40,10 @@ namespaces = {
 }
 
 
-def test_apto_pdf_provider_happy_path(apto_pdf_provider, mocker, mock_session):
+def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
 
-    session = requests.Session()
-    mocker.patch.object(apto_pdf_provider, "configure_apto_session", return_value=session)
-    mock_post = mock_session.post
+    mock_post = apto_pdf_provider.session.post
 
     with open("citizen_frontend/services/resources/test_forms/temporary-event-notice.pdf", "rb") as f:
         buffer = BytesIO(f.read())
@@ -76,7 +74,6 @@ def test_apto_pdf_provider_happy_path(apto_pdf_provider, mocker, mock_session):
     )
 
     apto_pdf_provider.is_apto_available.assert_called()
-    apto_pdf_provider.configure_apto_session.assert_called()
     mock_post.assert_called_with(
         url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}",
         files={
@@ -86,6 +83,18 @@ def test_apto_pdf_provider_happy_path(apto_pdf_provider, mocker, mock_session):
     )
 
     assert actual == buffer
+
+
+def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, mock_session, mocker):
+    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
+
+    session = requests.Session()
+    mocker.patch.object(apto_pdf_provider, "configure_apto_session", return_value=session)
+    mock_post = mock_session.post
+
+    apto_pdf_provider.flatten_pdf()
+
+    mock_post.assert_called_with(url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/ProcessForm.json")
 
 
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):

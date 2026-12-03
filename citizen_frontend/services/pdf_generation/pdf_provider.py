@@ -39,6 +39,8 @@ class PdfProvider(ABC):
 class APTOPdfProvider(PdfProvider):
     def __init__(self):
         self.settings_repo = SettingsRepo()
+        self.host = os.getenv("APTO_REQUEST_BASE_URL")
+        self.session = self.configure_apto_session()
 
     def request_pdf_form(
         self,
@@ -59,10 +61,14 @@ class APTOPdfProvider(PdfProvider):
 
             byte_stream = BytesIO(xml_bytes)
 
-            session = self.configure_apto_session()
-
-            response = session.post(
-                url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{interaction.form.form_ref_number}",
+            # TODO may need to set the boundary before getting here
+            #   m = MultipartEncoder(
+            #       fields={"file": ("application.pdf", open("application.pdf", "rb"), "application/pdf")},
+            #       boundary="-----{}}AAA{{}-----",
+            #   )
+            #  similar to this
+            response = self.session.post(
+                url=f"{self.host}/Licence/{interaction.form.form_ref_number}",
                 files={"AttachedData": ("customisationFile.xml", byte_stream, "text/xml")},
                 timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
             )
@@ -139,6 +145,29 @@ class APTOPdfProvider(PdfProvider):
         return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
 
     def flatten_pdf(self):
+
+        # TODO takes the bytes
+        #   m = MultipartEncoder(
+        #       fields={"file": ("application.pdf", bytes, "application/pdf")},
+        #       boundary="-----{}}AAA{{}-----",
+        #   )
+        #  similar to this
+        #  use same session => set as attribute on obj along with host
+        #  send request
+
+        # TODO handle 200 response
+        #    pattern = re.compile(
+        #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
+        #       re.S,
+        #   )
+        #   m = pattern.search(resp.content.decode("utf-8"))
+        #   if m:
+        #       app_data = m.group(3).strip()
+        #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
+        #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
+
+        # TODO a non 200 response does not throw error...
+        #  logged as warnings => left for the periodic jobs to pick up
         pass
 
 
