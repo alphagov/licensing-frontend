@@ -148,34 +148,42 @@ class APTOPdfProvider(PdfProvider):
 
     def flatten_pdf(self, application_bytes):
 
-        multi_part = MultipartEncoder(
-            fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")}, boundary=self.boundary
-        )
+        try:
+            multi_part = MultipartEncoder(
+                fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
+                boundary=self.boundary,
+            )
 
-        response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
-        # TODO takes the bytes
-        #   m = MultipartEncoder(
-        #       fields={"file": ("application.pdf", bytes, "application/pdf")},
-        #       boundary="-----{}}AAA{{}-----",
-        #   )
-        #  similar to this
-        #  use same session => set as attribute on obj along with host
-        #  send request
+            response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
+            # TODO takes the bytes
+            #   m = MultipartEncoder(
+            #       fields={"file": ("application.pdf", bytes, "application/pdf")},
+            #       boundary="-----{}}AAA{{}-----",
+            #   )
+            #  similar to this
+            #  use same session => set as attribute on obj along with host
+            #  send request
 
-        # TODO handle 200 response
-        #    pattern = re.compile(
-        #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
-        #       re.S,
-        #   )
-        #   m = pattern.search(resp.content.decode("utf-8"))
-        #   if m:
-        #       app_data = m.group(3).strip()
-        #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
-        #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
+            # TODO handle 200 response
+            #    pattern = re.compile(
+            #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
+            #       re.S,
+            #   )
+            #   m = pattern.search(resp.content.decode("utf-8"))
+            #   if m:
+            #       app_data = m.group(3).strip()
+            #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
+            #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
 
-        # TODO a non 200 response does not throw error...
-        #  logged as warnings => left for the periodic jobs to pick up
-        return response
+            # TODO a non 200 response does not throw error...
+            #  logged as warnings => left for the periodic jobs to pick up
+            response.raise_for_status()
+
+            return response
+        except HTTPError as e:
+            # TODO this may need to be a warning, and broken down by status code.
+            logger.error(e)
+            return None
 
 
 class MockAPTOPdfProvider(PdfProvider):

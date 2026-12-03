@@ -99,6 +99,17 @@ def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, moc
     # assert kwargs["data"].boundary == apto_pdf_provider.boundary
 
 
+def test_apto_pdf_provider_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
+    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
+    mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
+
+    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
+
+    actual = apto_pdf_provider.flatten_pdf(test_file)
+
+    assert not actual
+
+
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=False)
 
