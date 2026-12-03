@@ -12,6 +12,7 @@ from common.models.licence import Licence, LicenceInteraction
 from django.template.loader import render_to_string
 from requests import HTTPError
 from requests.adapters import HTTPAdapter
+from requests_toolbelt import MultipartEncoder
 
 from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
 from citizen_frontend.repository.base_repo import SettingsRepo
@@ -32,7 +33,7 @@ class PdfProvider(ABC):
         pass
 
     @abstractmethod
-    def flatten_pdf(self):
+    def flatten_pdf(self, *args, **kwargs):
         pass
 
 
@@ -41,6 +42,7 @@ class APTOPdfProvider(PdfProvider):
         self.settings_repo = SettingsRepo()
         self.host = os.getenv("APTO_REQUEST_BASE_URL")
         self.session = self.configure_apto_session()
+        self.boundary = "-----{}}AAA{{}-----"
 
     def request_pdf_form(
         self,
@@ -144,9 +146,13 @@ class APTOPdfProvider(PdfProvider):
         }
         return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
 
-    def flatten_pdf(self):
+    def flatten_pdf(self, application_bytes):
 
-        response = self.session.post(url=f"{self.host}/ProcessForm.json")
+        multi_part = MultipartEncoder(
+            fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")}, boundary=self.boundary
+        )
+
+        response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
         # TODO takes the bytes
         #   m = MultipartEncoder(
         #       fields={"file": ("application.pdf", bytes, "application/pdf")},

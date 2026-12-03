@@ -5,6 +5,7 @@ from io import BytesIO
 
 import pytest
 from conftest import (
+    MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_FIXED_FEE,
     TEST_CUSTOMISATION_NO_FEE,
@@ -12,7 +13,9 @@ from conftest import (
     TEST_DEPARTMENT,
     TEST_LICENCE,
 )
+from django.core.files.uploadedfile import SimpleUploadedFile
 from requests import HTTPError
+from requests_toolbelt import MultipartEncoder
 
 from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
 from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvider, AptoStatuses
@@ -78,12 +81,22 @@ def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker
 
 def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
-
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
-    apto_pdf_provider.flatten_pdf()
+    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
-    mock_post.assert_called_with(url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/ProcessForm.json")
+    apto_pdf_provider.flatten_pdf(test_file)
+
+    mock_post.assert_called()
+    _, kwargs = mock_post.call_args
+    assert kwargs["url"] == f"{os.getenv('APTO_REQUEST_BASE_URL')}/ProcessForm.json"
+
+    encoder = kwargs["data"]
+    assert isinstance(encoder, MultipartEncoder)
+    assert "file" in encoder.fields
+    assert encoder.content_type == f"multipart/form-data; boundary={apto_pdf_provider.boundary}"
+    assert encoder.fields["file"][1] == MOCK_PDF_CONTENT
+    # assert kwargs["data"].boundary == apto_pdf_provider.boundary
 
 
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):

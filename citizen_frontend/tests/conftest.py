@@ -72,6 +72,8 @@ TEST_UUID = UUID("f47ac10b-58cc-4372-a567-0e02b2c3d479")
 
 TEST_OBJECT_ID = ObjectId("50c8520393867870cb0d775f")
 
+MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
+
 
 @pytest.fixture
 def mock_uuid(mocker):

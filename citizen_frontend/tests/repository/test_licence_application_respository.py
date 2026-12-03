@@ -4,6 +4,7 @@ import pytest
 from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from conftest import (
+    MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_NO_FEE,
     TEST_LICENCE,
@@ -15,8 +16,6 @@ from django.db import DatabaseError
 
 from citizen_frontend.exceptions import DataIntegrityError, DocumentDBError
 from citizen_frontend.services.application_submission import Application
-
-MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 MOCK_EXPECTED_PROCESSING_DATE = datetime.fromisoformat("2026-12-01")
 

@@ -2,7 +2,7 @@ import io
 import zipfile
 
 import pytest
-from conftest import TEST_CUSTOMISATION_NO_FEE
+from conftest import MOCK_PDF_CONTENT, TEST_CUSTOMISATION_NO_FEE
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -35,9 +35,6 @@ def valid_docx_bytes() -> bytes:
             "word/document.xml": b"<w:document></w:document>",
         }
     )
-
-
-MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 
 def test_validate_accepted_mime_type_validates_simple_file_mimetype():
