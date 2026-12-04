@@ -57,7 +57,7 @@ class APTOPdfProvider(PdfProvider):
         interaction: LicenceInteraction,
     ):
         try:
-            if not self.is_apto_available_pdf_form_download():
+            if not self.is_pdf_form_available_for_download():
                 raise PDFProviderUnavailableError("PDF Generation not available")
 
             xml_bytes = self.create_xml_request(
@@ -117,25 +117,29 @@ class APTOPdfProvider(PdfProvider):
 
     @staticmethod
     def parse_flattened_pdf_response(response):
-        response_parts = MultipartDecoder.from_response(response)
+        try:
+            response_parts = MultipartDecoder.from_response(response)
 
-        json_response = None
-        flattened_pdf_data = None
+            json_response = None
+            flattened_pdf_data = None
 
-        for part in response_parts.parts:
-            content_type = part.headers.get(b"Content-Type")
-            if content_type == b"application/pdf":
-                encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
-                flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
-            if content_type == b"application/json":
-                json_response = json.loads(part.content)
+            for part in response_parts.parts:
+                content_type = part.headers.get(b"Content-Type")
+                if content_type == b"application/pdf":
+                    encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
+                    flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
+                if content_type == b"application/json":
+                    json_response = json.loads(part.content)
 
-        if not flattened_pdf_data or not json_response:
-            raise PDFFlattenError("APTO response does not contain expected body.")
+            if not flattened_pdf_data or not json_response:
+                raise PDFFlattenError("APTO response does not contain expected body.")
 
-        return flattened_pdf_data, json_response
+            return flattened_pdf_data, json_response
+        except Exception as e:
+            logger.error(e)
+            raise PDFFlattenError("Failed to parse APTO response.") from e
 
-    def is_apto_available_pdf_form_download(self) -> bool:
+    def is_pdf_form_available_for_download(self) -> bool:
         logger.info("Checking APTO status to download PDF form")
         status = self.settings_repo.get_setting(key="aptoStatus")
         return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY

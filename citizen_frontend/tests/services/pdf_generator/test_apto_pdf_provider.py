@@ -18,7 +18,7 @@ from conftest import (
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
 from requests import HTTPError
-from requests_toolbelt import MultipartEncoder
+from requests_toolbelt import ImproperBodyPartContentException, MultipartEncoder
 
 from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
 from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvider
@@ -27,7 +27,7 @@ from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvide
 @pytest.fixture
 def apto_pdf_provider(mocker):
     pdf_provider = APTOPdfProvider()
-    mocker.patch.object(pdf_provider, "is_apto_available_pdf_form_download", return_value=True)
+    mocker.patch.object(pdf_provider, "is_pdf_form_available_for_download", return_value=True)
     yield pdf_provider
 
 
@@ -106,7 +106,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
         return_url="",
     )
 
-    apto_pdf_provider.is_apto_available_pdf_form_download.assert_called()
+    apto_pdf_provider.is_pdf_form_available_for_download.assert_called()
     mock_post.assert_called_with(
         url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}",
         files={
@@ -170,16 +170,21 @@ def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
 def test_parse_flattened_pdf_response_throws_error_part_missing(apto_pdf_provider):
     mock_missing_part_response = create_mock_multipart_missing_data_response()
 
-    with pytest.raises(PDFFlattenError):
+    with pytest.raises(PDFFlattenError) as e:
         apto_pdf_provider.parse_flattened_pdf_response(mock_missing_part_response)
+    assert e.value.args[0] == "APTO response does not contain expected body."
 
 
-def test_parse_flattened_pdf_response_throws_error_on_exception():
-    pass
+def test_parse_flattened_pdf_response_throws_error_on_exception(apto_pdf_provider, mocker):
+    mocker.patch("requests_toolbelt.MultipartDecoder.from_response", side_effect=ImproperBodyPartContentException)
+
+    with pytest.raises(PDFFlattenError) as e:
+        apto_pdf_provider.parse_flattened_pdf_response(create_mock_multipart_response())
+    assert e.value.args[0] == "Failed to parse APTO response."
 
 
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider):
-    apto_pdf_provider.is_apto_available_pdf_form_download.return_value = False
+    apto_pdf_provider.is_pdf_form_available_for_download.return_value = False
     with pytest.raises(PDFProviderUnavailableError):
         apto_pdf_provider.request_pdf_form(
             authority=TEST_AUTHORITY,
