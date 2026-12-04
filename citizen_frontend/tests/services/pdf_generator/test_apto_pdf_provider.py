@@ -76,6 +76,10 @@ def create_mock_multipart_missing_data_response():
     return response
 
 
+def create_test_file():
+    return SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
+
+
 def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
@@ -122,9 +126,8 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
 def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
     mock_parse = mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response")
-    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
-    apto_pdf_provider.flatten_pdf(test_file)
+    apto_pdf_provider.flatten_pdf(create_test_file())
 
     mock_post.assert_called()
     _, kwargs = mock_post.call_args
@@ -143,9 +146,8 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
 def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
     mocker.patch.object(apto_pdf_provider, "is_available_to_process_pdf_form", return_value=False)
-    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
-    apto_pdf_provider.flatten_pdf(test_file)
+    apto_pdf_provider.flatten_pdf(create_test_file())
 
     mock_post.assert_not_called()
 
@@ -153,9 +155,7 @@ def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
 def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
-    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
-
-    actual = apto_pdf_provider.flatten_pdf(test_file)
+    actual = apto_pdf_provider.flatten_pdf(create_test_file())
 
     assert not actual
 
@@ -163,9 +163,8 @@ def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
 def test_flatten_pdf_returns_none_parse_flatten_pdf_response_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider.session, "post")
     mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response", side_effect=PDFFlattenError)
-    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
-    actual = apto_pdf_provider.flatten_pdf(test_file)
+    actual = apto_pdf_provider.flatten_pdf(create_test_file())
 
     assert not actual
 
