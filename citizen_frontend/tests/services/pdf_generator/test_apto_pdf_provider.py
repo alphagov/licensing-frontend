@@ -1,9 +1,12 @@
+import json
 import os
+import re
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 from io import BytesIO
 
 import pytest
+import requests
 from conftest import (
     MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
@@ -33,8 +36,24 @@ namespaces = {
     "xsi": "http://www.w3.org/2001/XMLSchema-instance",
 }
 
+BOUNDARY = "----=_Part_2_1397758962.1386843692736"
 
-def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker):
+
+def create_mock_multipart_response():
+    with open(
+        "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
+    ) as response_body:
+        body = response_body.read()
+
+    crlf_bytes = re.sub(r"(?<!\r)\n", "\r\n", body).encode("utf-8")
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["content-type"] = f"multipart/mixed; boundary={BOUNDARY}"
+    response._content = crlf_bytes
+    return response
+
+
+def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
 
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
@@ -79,7 +98,7 @@ def test_apto_pdf_provider_request_pdf_form_happy_path(apto_pdf_provider, mocker
     assert actual == buffer
 
 
-def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
+def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
@@ -99,7 +118,7 @@ def test_apto_pdf_provider_flatten_pdf_request_happy_path(apto_pdf_provider, moc
     # assert kwargs["data"].boundary == apto_pdf_provider.boundary
 
 
-def test_apto_pdf_provider_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
+def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
@@ -108,6 +127,28 @@ def test_apto_pdf_provider_flatten_pdf_returns_none_on_http_error(apto_pdf_provi
     actual = apto_pdf_provider.flatten_pdf(test_file)
 
     assert not actual
+
+
+def test_parse_flattened_pdf_response_can_get_boundary_from_response_body(apto_pdf_provider, mocker):
+    with open(
+        "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
+    ) as response_body:
+        actual = apto_pdf_provider.get_boundary_from_content(response_body.read())
+    # multipart decoder adds/removes -- from the boundary header vs what's in the body
+    assert actual == BOUNDARY
+
+
+def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
+    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
+
+    mock_response = create_mock_multipart_response()
+    actual = apto_pdf_provider.parse_flattened_pdf_response(mock_response)
+
+    with open("citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.json", "rb") as json_bytes:
+        json_response = json.loads(json_bytes.read())
+    assert len(actual) == 2
+    assert json_response in actual
+    # assert b"application/json" in actual
 
 
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):
@@ -134,7 +175,7 @@ def test_apto_pdf_provider_uses_correct_session(apto_pdf_provider):
     assert adapter._pool_block
 
 
-def test_apto_pdf_provider_throws_error_on_non_200_response_from_apto_request(apto_pdf_provider, mocker):
+def test_request_pdf_form_throws_error_on_non_200_response_from_apto_request(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 

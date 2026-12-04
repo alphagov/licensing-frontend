@@ -1,3 +1,5 @@
+import base64
+import json
 import logging
 import os
 from abc import ABC, abstractmethod
@@ -12,7 +14,7 @@ from common.models.licence import Licence, LicenceInteraction
 from django.template.loader import render_to_string
 from requests import HTTPError
 from requests.adapters import HTTPAdapter
-from requests_toolbelt import MultipartEncoder
+from requests_toolbelt import MultipartDecoder, MultipartEncoder
 
 from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
 from citizen_frontend.repository.base_repo import SettingsRepo
@@ -82,6 +84,60 @@ class APTOPdfProvider(PdfProvider):
             logger.error(e)
             raise PDFGenerationGeneralError(f"Received error from APTO: {e}") from e
 
+    def flatten_pdf(self, application_bytes):
+        try:
+            multi_part = MultipartEncoder(
+                fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
+                boundary=self.boundary,
+            )
+
+            response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
+
+            # TODO handle 200 response
+            #    pattern = re.compile(
+            #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
+            #       re.S,
+            #   )
+            #   m = pattern.search(resp.content.decode("utf-8"))
+            #   if m:
+            #       app_data = m.group(3).strip()
+            #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
+            #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
+
+            # TODO a non 200 response does not throw error...
+            #  logged as warnings => left for the periodic jobs to pick up
+            response.raise_for_status()
+
+            return response
+        except HTTPError as e:
+            # TODO this may need to be a warning, and broken down by status code.
+            logger.error(e)
+            return None
+
+    @staticmethod
+    def parse_flattened_pdf_response(response):
+        response_parts = MultipartDecoder.from_response(response)
+
+        json_response = None
+        flattened_pdf_data = None
+
+        for part in response_parts.parts:
+            content_type = part.headers.get(b"Content-Type")
+            logger.info(content_type)
+            if content_type == b"application/pdf":
+                encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
+                flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
+            if content_type == b"application/json":
+                json_response = json.loads(part.content)
+
+        return flattened_pdf_data, json_response
+        return [part.headers.get(b"Content-Type") for part in response_parts.parts]
+
+    def is_apto_available(self) -> bool:
+        logger.info("Checking APTO status")
+        status = self.settings_repo.get_setting(key="aptoStatus")
+        return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
+
     @staticmethod
     def configure_apto_session():
         logger.info("Configuring request session for APTO request")
@@ -99,11 +155,6 @@ class APTOPdfProvider(PdfProvider):
 
         session.mount("https://", adapter)
         return session
-
-    def is_apto_available(self) -> bool:
-        logger.info("Checking APTO status")
-        status = self.settings_repo.get_setting(key="aptoStatus")
-        return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
 
     @staticmethod
     def create_xml_request(
@@ -146,44 +197,10 @@ class APTOPdfProvider(PdfProvider):
         }
         return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
 
-    def flatten_pdf(self, application_bytes):
-
-        try:
-            multi_part = MultipartEncoder(
-                fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
-                boundary=self.boundary,
-            )
-
-            response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
-            # TODO takes the bytes
-            #   m = MultipartEncoder(
-            #       fields={"file": ("application.pdf", bytes, "application/pdf")},
-            #       boundary="-----{}}AAA{{}-----",
-            #   )
-            #  similar to this
-            #  use same session => set as attribute on obj along with host
-            #  send request
-
-            # TODO handle 200 response
-            #    pattern = re.compile(
-            #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
-            #       re.S,
-            #   )
-            #   m = pattern.search(resp.content.decode("utf-8"))
-            #   if m:
-            #       app_data = m.group(3).strip()
-            #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
-            #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
-
-            # TODO a non 200 response does not throw error...
-            #  logged as warnings => left for the periodic jobs to pick up
-            response.raise_for_status()
-
-            return response
-        except HTTPError as e:
-            # TODO this may need to be a warning, and broken down by status code.
-            logger.error(e)
-            return None
+    @staticmethod
+    def get_boundary_from_content(content):
+        first = next(line for line in content.splitlines() if line.strip())
+        return first.strip().removeprefix("--")
 
 
 class MockAPTOPdfProvider(PdfProvider):
