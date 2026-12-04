@@ -151,6 +151,14 @@ def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
     # assert b"application/json" in actual
 
 
+def test_parse_flattened_pdf_response_throws_error_part_missing():
+    pass
+
+
+def test_parse_flattened_pdf_response_throws_error_on_exception():
+    pass
+
+
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=False)
 

@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import os
+import re
 from abc import ABC, abstractmethod
 from enum import StrEnum
 from io import BytesIO
@@ -123,7 +124,6 @@ class APTOPdfProvider(PdfProvider):
 
         for part in response_parts.parts:
             content_type = part.headers.get(b"Content-Type")
-            logger.info(content_type)
             if content_type == b"application/pdf":
                 encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
                 flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
@@ -232,7 +232,31 @@ class MockAPTOPdfProvider(PdfProvider):
             return buffer
 
     def flatten_pdf(self):
-        pass
+        with open(
+            "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
+        ) as response_body:
+            body = response_body.read()
+
+        crlf_bytes = re.sub(r"(?<!\r)\n", "\r\n", body).encode("utf-8")
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["content-type"] = "multipart/mixed; boundary=----=_Part_2_1397758962.1386843692736"
+        response._content = crlf_bytes
+
+        response_parts = MultipartDecoder.from_response(response)
+
+        json_response = None
+        flattened_pdf_data = None
+
+        for part in response_parts.parts:
+            content_type = part.headers.get(b"Content-Type")
+            if content_type == b"application/pdf":
+                encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
+                flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
+            if content_type == b"application/json":
+                json_response = json.loads(part.content)
+
+        return flattened_pdf_data, json_response
 
 
 def get_pdf_provider():
