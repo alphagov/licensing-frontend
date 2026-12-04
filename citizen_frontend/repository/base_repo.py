@@ -38,7 +38,7 @@ class SettingsRepo:
 
     def get_setting(self, key) -> Settings:
         try:
-            setting = self.model.objects.get(id=key)
+            setting = self.model.objects.get(key=key)
             return setting
         except self.model.DoesNotExist as e:
             raise ObjectDoesNotExist("Settings not found") from e

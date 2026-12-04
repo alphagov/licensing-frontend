@@ -28,6 +28,7 @@ from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvide
 def apto_pdf_provider(mocker):
     pdf_provider = APTOPdfProvider()
     mocker.patch.object(pdf_provider, "is_pdf_form_available_for_download", return_value=True)
+    mocker.patch.object(pdf_provider, "is_available_to_process_pdf_form", return_value=True)
     yield pdf_provider
 
 
