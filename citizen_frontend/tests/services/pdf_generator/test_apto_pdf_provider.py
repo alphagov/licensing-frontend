@@ -20,13 +20,14 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from requests import HTTPError
 from requests_toolbelt import MultipartEncoder
 
-from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
-from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvider, AptoStatuses
+from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
+from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvider
 
 
 @pytest.fixture
-def apto_pdf_provider():
+def apto_pdf_provider(mocker):
     pdf_provider = APTOPdfProvider()
+    mocker.patch.object(pdf_provider, "is_apto_available_pdf_form_download", return_value=True)
     yield pdf_provider
 
 
@@ -53,9 +54,28 @@ def create_mock_multipart_response():
     return response
 
 
-def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
+def create_mock_multipart_missing_data_response():
+    with open("citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.json", encoding="utf-8") as f:
+        body = f.read()
 
+    encoder = MultipartEncoder(
+        fields={
+            "parsed_pdf": (
+                "temporary-event-notice-parsed-pdf.json",
+                body,
+                "application/json",
+            ),
+        }
+    )
+
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["content-type"] = f"multipart/mixed; boundary={BOUNDARY}"
+    response._content = encoder.to_string()
+    return response
+
+
+def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
     with open("citizen_frontend/services/resources/test_forms/temporary-event-notice.pdf", "rb") as f:
@@ -86,7 +106,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
         return_url="",
     )
 
-    apto_pdf_provider.is_apto_available.assert_called()
+    apto_pdf_provider.is_apto_available_pdf_form_download.assert_called()
     mock_post.assert_called_with(
         url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}",
         files={
@@ -99,7 +119,6 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
 
 
 def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
 
     test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
@@ -119,7 +138,6 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
 
 
 def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
     test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
@@ -129,7 +147,7 @@ def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
     assert not actual
 
 
-def test_parse_flattened_pdf_response_can_get_boundary_from_response_body(apto_pdf_provider, mocker):
+def test_parse_flattened_pdf_response_can_get_boundary_from_response_body(apto_pdf_provider):
     with open(
         "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
     ) as response_body:
@@ -139,8 +157,6 @@ def test_parse_flattened_pdf_response_can_get_boundary_from_response_body(apto_p
 
 
 def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
-
     mock_response = create_mock_multipart_response()
     actual = apto_pdf_provider.parse_flattened_pdf_response(mock_response)
 
@@ -151,17 +167,19 @@ def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
     # assert b"application/json" in actual
 
 
-def test_parse_flattened_pdf_response_throws_error_part_missing():
-    pass
+def test_parse_flattened_pdf_response_throws_error_part_missing(apto_pdf_provider):
+    mock_missing_part_response = create_mock_multipart_missing_data_response()
+
+    with pytest.raises(PDFFlattenError):
+        apto_pdf_provider.parse_flattened_pdf_response(mock_missing_part_response)
 
 
 def test_parse_flattened_pdf_response_throws_error_on_exception():
     pass
 
 
-def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=False)
-
+def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider):
+    apto_pdf_provider.is_apto_available_pdf_form_download.return_value = False
     with pytest.raises(PDFProviderUnavailableError):
         apto_pdf_provider.request_pdf_form(
             authority=TEST_AUTHORITY,
@@ -174,7 +192,6 @@ def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider, mo
 
 
 def test_apto_pdf_provider_uses_correct_session(apto_pdf_provider):
-
     session = apto_pdf_provider.configure_apto_session()
     adapter = session.get_adapter("https://example.com")
 
@@ -184,7 +201,6 @@ def test_apto_pdf_provider_uses_correct_session(apto_pdf_provider):
 
 
 def test_request_pdf_form_throws_error_on_non_200_response_from_apto_request(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "is_apto_available", return_value=True)
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
     with pytest.raises(PDFGenerationGeneralError):
@@ -196,22 +212,6 @@ def test_request_pdf_form_throws_error_on_non_200_response_from_apto_request(apt
             interaction=TEST_LICENCE.licence_interactions[0],
             return_url="",
         )
-
-
-def test_get_apto_pdf_status_setting_calls_settings_repo_with_correct_args(apto_pdf_provider, mocker):
-    settings_repo = mocker.patch.object(apto_pdf_provider, "settings_repo")
-
-    apto_pdf_provider.is_apto_available()
-
-    settings_repo.get_setting.assert_called_with(key="aptoStatus")
-
-
-def test_get_apto_pdf_status_setting_returns_false_apto_unavailable(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider, "settings_repo", return_value=AptoStatuses.NOT_AVAILABLE)
-
-    actual = apto_pdf_provider.is_apto_available()
-
-    assert not actual
 
 
 def test_xml_request_should_contain_calculation_instructions_and_no_payment_element_for_a_licence_with_variable_fee(

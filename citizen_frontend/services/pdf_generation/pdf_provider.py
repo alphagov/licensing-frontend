@@ -17,7 +17,7 @@ from requests import HTTPError
 from requests.adapters import HTTPAdapter
 from requests_toolbelt import MultipartDecoder, MultipartEncoder
 
-from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
+from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
 from citizen_frontend.repository.base_repo import SettingsRepo
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ class APTOPdfProvider(PdfProvider):
         interaction: LicenceInteraction,
     ):
         try:
-            if not self.is_apto_available():
+            if not self.is_apto_available_pdf_form_download():
                 raise PDFProviderUnavailableError("PDF Generation not available")
 
             xml_bytes = self.create_xml_request(
@@ -130,11 +130,13 @@ class APTOPdfProvider(PdfProvider):
             if content_type == b"application/json":
                 json_response = json.loads(part.content)
 
-        return flattened_pdf_data, json_response
-        return [part.headers.get(b"Content-Type") for part in response_parts.parts]
+        if not flattened_pdf_data or not json_response:
+            raise PDFFlattenError("APTO response does not contain expected body.")
 
-    def is_apto_available(self) -> bool:
-        logger.info("Checking APTO status")
+        return flattened_pdf_data, json_response
+
+    def is_apto_available_pdf_form_download(self) -> bool:
+        logger.info("Checking APTO status to download PDF form")
         status = self.settings_repo.get_setting(key="aptoStatus")
         return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
 
