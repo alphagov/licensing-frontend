@@ -2,7 +2,7 @@ from copy import deepcopy
 
 import pytest
 from common.services.virus_scanner import ScanResult, VirusScanner
-from conftest import TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
+from conftest import MOCK_PDF_CONTENT, TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -26,8 +26,6 @@ def submit_url_path():
 
     return _url
 
-
-MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 VALID_FORM_SUBMISSION = {
     "email": "anemail@example.com",
