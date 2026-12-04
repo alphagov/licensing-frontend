@@ -99,19 +99,18 @@ class APTOPdfProvider(PdfProvider):
             #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
             #       re.S,
             #   )
-            #   m = pattern.search(resp.content.decode("utf-8"))
-            #   if m:
-            #       app_data = m.group(3).strip()
-            #       flattened_pdf = base64.b64decode(m.group(7).strip())   # MIME decoder tolerates line breaks
             #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
 
             # TODO a non 200 response does not throw error...
             #  logged as warnings => left for the periodic jobs to pick up
             response.raise_for_status()
 
-            return response
+            return self.parse_flattened_pdf_response(response)
         except HTTPError as e:
             # TODO this may need to be a warning, and broken down by status code.
+            logger.error(e)
+            return None
+        except PDFFlattenError as e:
             logger.error(e)
             return None
 
@@ -130,14 +129,14 @@ class APTOPdfProvider(PdfProvider):
                     flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
                 if content_type == b"application/json":
                     json_response = json.loads(part.content)
-
-            if not flattened_pdf_data or not json_response:
-                raise PDFFlattenError("APTO response does not contain expected body.")
-
-            return flattened_pdf_data, json_response
         except Exception as e:
             logger.error(e)
             raise PDFFlattenError("Failed to parse APTO response.") from e
+
+        if not flattened_pdf_data or not json_response:
+            raise PDFFlattenError("APTO response does not contain expected body.")
+
+        return flattened_pdf_data, json_response
 
     def is_pdf_form_available_for_download(self) -> bool:
         logger.info("Checking APTO status to download PDF form")

@@ -120,7 +120,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
 
 def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
-
+    mock_parse = mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response")
     test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
     apto_pdf_provider.flatten_pdf(test_file)
@@ -136,10 +136,22 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     assert encoder.fields["file"][1] == MOCK_PDF_CONTENT
     # assert kwargs["data"].boundary == apto_pdf_provider.boundary
 
+    mock_parse.assert_called()
+
 
 def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
+    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
+
+    actual = apto_pdf_provider.flatten_pdf(test_file)
+
+    assert not actual
+
+
+def test_flatten_pdf_returns_none_parse_flatten_pdf_response_error(apto_pdf_provider, mocker):
+    mocker.patch.object(apto_pdf_provider.session, "post")
+    mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response", side_effect=PDFFlattenError)
     test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
 
     actual = apto_pdf_provider.flatten_pdf(test_file)
