@@ -88,6 +88,7 @@ class APTOPdfProvider(PdfProvider):
     def flatten_pdf(self, application_bytes):
         try:
             if not self.is_available_to_process_pdf_form():
+                # TODO should this be a warning...?
                 logger.error("APTO status is not available to process pdf.")
                 return None
 
@@ -108,6 +109,7 @@ class APTOPdfProvider(PdfProvider):
             logger.error(e)
             return None
         except PDFFlattenError as e:
+            # TODO shoud this be a warning..?
             logger.error(e)
             return None
 
@@ -206,6 +208,7 @@ class APTOPdfProvider(PdfProvider):
         }
         return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
 
+    # TODO, this should not be needed as the boundary should be set in the response headers
     @staticmethod
     def get_boundary_from_content(content):
         first = next(line for line in content.splitlines() if line.strip())
