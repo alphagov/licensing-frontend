@@ -87,19 +87,16 @@ class APTOPdfProvider(PdfProvider):
 
     def flatten_pdf(self, application_bytes):
         try:
+            if not self.is_available_to_process_pdf_form():
+                logger.error("APTO status is not available to process pdf.")
+                return None
+
             multi_part = MultipartEncoder(
                 fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
                 boundary=self.boundary,
             )
 
             response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
-
-            # TODO handle 200 response
-            #    pattern = re.compile(
-            #       r"(.*?)(application/json)(.*?)(------)(.*?)(Content-Transfer-Encoding: base64)(.*?)(------)",
-            #       re.S,
-            #   )
-            #       fee = json.loads(app_data)["CommonSections"]["PaymentDetails"]["Payment"]
 
             # TODO a non 200 response does not throw error...
             #  logged as warnings => left for the periodic jobs to pick up
@@ -129,6 +126,8 @@ class APTOPdfProvider(PdfProvider):
                     flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
                 if content_type == b"application/json":
                     json_response = json.loads(part.content)
+            #       fee = json_response["CommonSections"]["PaymentDetails"]["Payment"]
+
         except Exception as e:
             logger.error(e)
             raise PDFFlattenError("Failed to parse APTO response.") from e
@@ -142,6 +141,11 @@ class APTOPdfProvider(PdfProvider):
         logger.info("Checking APTO status to download PDF form")
         status = self.settings_repo.get_setting(key="aptoStatus")
         return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
+
+    def is_available_to_process_pdf_form(self) -> bool:
+        logger.info("Checking APTO status to process PDF form")
+        status = self.settings_repo.get_setting(key="aptoStatus")
+        return status == AptoStatuses.AVAILABLE
 
     @staticmethod
     def configure_apto_session():

@@ -139,6 +139,16 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mock_parse.assert_called()
 
 
+def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
+    mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
+    mocker.patch.object(apto_pdf_provider, "is_available_to_process_pdf_form", return_value=False)
+    test_file = SimpleUploadedFile(name="test.pdf", content=MOCK_PDF_CONTENT, content_type="application/pdf")
+
+    apto_pdf_provider.flatten_pdf(test_file)
+
+    mock_post.assert_not_called()
+
+
 def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
 
@@ -176,7 +186,6 @@ def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
         json_response = json.loads(json_bytes.read())
     assert len(actual) == 2
     assert json_response in actual
-    # assert b"application/json" in actual
 
 
 def test_parse_flattened_pdf_response_throws_error_part_missing(apto_pdf_provider):
