@@ -15,7 +15,7 @@ from conftest import (
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
 
-from citizen_frontend.controllers.application_uploaded import build_provider_params
+from citizen_frontend.services.payment_service import build_provider_params
 
 
 @pytest.fixture

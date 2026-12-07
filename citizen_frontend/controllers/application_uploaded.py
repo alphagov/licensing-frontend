@@ -1,3 +1,5 @@
+import logging
+
 from common.models.authority import Authority
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
@@ -15,39 +17,48 @@ import citizen_frontend.services.payment_service as payment_service
 from citizen_frontend.repository.department_repository import DepartmentRepository
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
 
 @never_cache
 def application_uploaded(request):
-    # TODO add try catch and logging
-    application_ref = request.GET.get("id")
+    try:
+        application_ref = request.GET.get("id")
 
-    if application_ref is None:
-        raise Http404("No application id provided")
+        if application_ref is None:
+            logger.error("No application id found")
+            raise Http404("No application reference number found")
 
-    application_refs = request.session.get("applicationReferenceNumbers", [])
-    if application_ref not in application_refs:
-        raise Http404("Application id not in session")
+        application_refs = request.session.get("applicationReferenceNumbers", [])
+        if application_ref not in application_refs:
+            logger.error("Application id not in session")
+            raise Http404("Application reference number not found in session")
 
-    application, licence, authority, interaction, customisation = get_details(application_ref)
-    if customisation is None:
-        raise Http404("No customisation found")
+        application, licence, authority, interaction, customisation = get_details(application_ref)
+        if customisation is None:
+            logger.error("Customisation could not be found")
+            raise Http404("Customisation could not be found")
 
-    if not customisation.is_fee_required:
-        context = licence_submission_success_page(application, licence, authority, customisation)
-        return render(request, "citizen_frontend/licence_submission_success_page.html", context)
+        if not customisation.is_fee_required:
+            page_context = licence_submission_success_page(application, licence, authority, customisation)
+            return render(request, "citizen_frontend/licence_submission_success_page.html", page_context)
 
-    if application.required_payment_amount and application.required_payment_amount.pence > 0:
-        callback_url = (
-            request.build_absolute_uri(reverse("payment_licence_callback"))
-            + "?id="
-            + application.application_reference_number
-        )
-        payment = payment_service.new_payment(licence, customisation, application, callback_url)
-        context = licence_prepayment_page(licence, authority, customisation, payment)
-        return render(request, "citizen_frontend/licence_application_prepayment_page.html", context)
-    else:
-        context = mock_provide_fee_context()
-        return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", context)
+        if application.required_payment_amount and application.required_payment_amount.pence > 0:
+            callback_url = (
+                request.build_absolute_uri(reverse("payment_licence_callback"))
+                + "?id="
+                + application.application_reference_number
+            )
+            payment = payment_service.new_payment(licence, customisation, application, callback_url)
+            page_context = licence_prepayment_page(licence, authority, customisation, payment)
+            return render(request, "citizen_frontend/licence_application_prepayment_page.html", page_context)
+        else:
+            page_context = mock_provide_fee_context()
+            return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", page_context)
+    except Exception as e:
+        logger.error(e)
+        raise Http404("Unable to create new payment") from e
 
 
 def get_details(application_ref):
