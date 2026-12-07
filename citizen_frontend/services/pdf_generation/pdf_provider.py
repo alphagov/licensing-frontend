@@ -1,4 +1,5 @@
 import base64
+import io
 import json
 import logging
 import os
@@ -119,7 +120,7 @@ class APTOPdfProvider(PdfProvider):
             return None
 
     @staticmethod
-    def parse_flattened_pdf_response(response):
+    def parse_flattened_pdf_response(response) -> tuple[io.BytesIO, dict] | None:
         try:
             response_parts = MultipartDecoder.from_response(response)
 
@@ -129,6 +130,7 @@ class APTOPdfProvider(PdfProvider):
             for part in response_parts.parts:
                 content_type = part.headers.get(b"Content-Type")
                 if content_type == b"application/pdf":
+                    # It's assumed that this part is base64 encoded following the current scala application.
                     encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
                     flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
                 if content_type == b"application/json":
@@ -141,8 +143,8 @@ class APTOPdfProvider(PdfProvider):
 
         if not flattened_pdf_data or not json_response:
             raise PDFFlattenError("APTO response does not contain expected body.")
-
-        return flattened_pdf_data, json_response
+        # TODO should we wrap flattened_pdf_data in a bytesIO object...?
+        return io.BytesIO(flattened_pdf_data), json_response
 
     def is_pdf_form_available_for_download(self) -> bool:
         logger.info("Checking APTO status to download PDF form")
