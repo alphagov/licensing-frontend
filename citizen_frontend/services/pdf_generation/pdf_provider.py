@@ -1,5 +1,4 @@
 import base64
-import io
 import json
 import logging
 import os
@@ -120,7 +119,7 @@ class APTOPdfProvider(PdfProvider):
             return None
 
     @staticmethod
-    def parse_flattened_pdf_response(response) -> tuple[io.BytesIO, dict] | None:
+    def parse_flattened_pdf_response(response) -> tuple[BytesIO, dict] | None:
         try:
             response_parts = MultipartDecoder.from_response(response)
 
@@ -144,7 +143,7 @@ class APTOPdfProvider(PdfProvider):
         if not flattened_pdf_data or not json_response:
             raise PDFFlattenError("APTO response does not contain expected body.")
         # TODO should we wrap flattened_pdf_data in a bytesIO object...?
-        return io.BytesIO(flattened_pdf_data), json_response
+        return BytesIO(flattened_pdf_data), json_response
 
     def is_pdf_form_available_for_download(self) -> bool:
         logger.info("Checking APTO status to download PDF form")
