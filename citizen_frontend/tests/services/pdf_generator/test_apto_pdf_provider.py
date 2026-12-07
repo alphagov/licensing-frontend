@@ -122,6 +122,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
         float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)),
         int(os.getenv("APTO_SOCKET_TIMEOUT", 3)),
     )
+    assert kwargs["headers"]["Content-Type"] == "text/xml"
     encoder = kwargs["data"]
 
     assert isinstance(encoder, MultipartEncoder)
@@ -139,8 +140,9 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
 
     mock_post.assert_called()
     _, kwargs = mock_post.call_args
-    assert kwargs["url"] == f"{os.getenv('APTO_REQUEST_BASE_URL')}/ProcessForm.json"
 
+    assert kwargs["url"] == f"{os.getenv('APTO_REQUEST_BASE_URL')}/ProcessForm.json"
+    assert kwargs["headers"]["Content-Type"] == "application/pdf"
     encoder = kwargs["data"]
     assert isinstance(encoder, MultipartEncoder)
     assert "file" in encoder.fields

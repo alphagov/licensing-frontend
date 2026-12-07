@@ -75,6 +75,7 @@ class APTOPdfProvider(PdfProvider):
                 url=f"{self.host}/Licence/{interaction.form.form_ref_number}",
                 data=multi_part,
                 timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+                headers={"Content-Type": "text/xml"},
             )
 
             response.raise_for_status()
@@ -100,6 +101,7 @@ class APTOPdfProvider(PdfProvider):
                 url=f"{self.host}/ProcessForm.json",
                 data=multi_part,
                 timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+                headers={"Content-Type": "application/pdf"},
             )
 
             # TODO a non 200 response does not throw error...
