@@ -112,13 +112,21 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     )
 
     apto_pdf_provider.is_pdf_form_available_for_download.assert_called()
-    mock_post.assert_called_with(
-        url=f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}",
-        files={
-            "AttachedData": ("customisationFile.xml", xml_stream, "text/xml"),
-        },
-        timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+
+    _, kwargs = mock_post.call_args
+    assert (
+        kwargs["url"]
+        == f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}"
     )
+    assert kwargs["timeout"] == (
+        float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)),
+        int(os.getenv("APTO_SOCKET_TIMEOUT", 3)),
+    )
+    encoder = kwargs["data"]
+
+    assert isinstance(encoder, MultipartEncoder)
+    assert encoder.content_type == f"multipart/form-data; boundary={apto_pdf_provider.boundary}"
+    assert encoder.fields["AttachedData"][1] == xml_stream
 
     assert actual == buffer
 
@@ -167,15 +175,6 @@ def test_flatten_pdf_returns_none_parse_flatten_pdf_response_error(apto_pdf_prov
     actual = apto_pdf_provider.flatten_pdf(create_test_file())
 
     assert not actual
-
-
-def test_parse_flattened_pdf_response_can_get_boundary_from_response_body(apto_pdf_provider):
-    with open(
-        "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
-    ) as response_body:
-        actual = apto_pdf_provider.get_boundary_from_content(response_body.read())
-    # multipart decoder adds/removes -- from the boundary header vs what's in the body
-    assert actual == BOUNDARY
 
 
 def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):

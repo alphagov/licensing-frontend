@@ -66,15 +66,14 @@ class APTOPdfProvider(PdfProvider):
 
             byte_stream = BytesIO(xml_bytes)
 
-            # TODO may need to set the boundary before getting here
-            #   m = MultipartEncoder(
-            #       fields={"file": ("application.pdf", open("application.pdf", "rb"), "application/pdf")},
-            #       boundary="-----{}}AAA{{}-----",
-            #   )
-            #  similar to this
+            multi_part = MultipartEncoder(
+                fields={"AttachedData": ("customisationFile.xml", byte_stream, "text/xml")},
+                boundary=self.boundary,
+            )
+
             response = self.session.post(
                 url=f"{self.host}/Licence/{interaction.form.form_ref_number}",
-                files={"AttachedData": ("customisationFile.xml", byte_stream, "text/xml")},
+                data=multi_part,
                 timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
             )
 
@@ -97,7 +96,11 @@ class APTOPdfProvider(PdfProvider):
                 boundary=self.boundary,
             )
 
-            response = self.session.post(url=f"{self.host}/ProcessForm.json", data=multi_part)
+            response = self.session.post(
+                url=f"{self.host}/ProcessForm.json",
+                data=multi_part,
+                timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+            )
 
             # TODO a non 200 response does not throw error...
             #  logged as warnings => left for the periodic jobs to pick up
@@ -109,7 +112,7 @@ class APTOPdfProvider(PdfProvider):
             logger.error(e)
             return None
         except PDFFlattenError as e:
-            # TODO shoud this be a warning..?
+            # TODO should this be a warning..?
             logger.error(e)
             return None
 
@@ -207,12 +210,6 @@ class APTOPdfProvider(PdfProvider):
             "modified_calculations": modified_calculations,
         }
         return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
-
-    # TODO, this should not be needed as the boundary should be set in the response headers
-    @staticmethod
-    def get_boundary_from_content(content):
-        first = next(line for line in content.splitlines() if line.strip())
-        return first.strip().removeprefix("--")
 
 
 class MockAPTOPdfProvider(PdfProvider):
