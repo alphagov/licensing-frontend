@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import re
 from abc import ABC, abstractmethod
 from io import BytesIO
@@ -9,6 +10,7 @@ from common.models.authority import Authority
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
+from django.core.files.uploadedfile import SimpleUploadedFile
 from requests_toolbelt import MultipartDecoder
 
 from citizen_frontend.exceptions import PDFGenerationGeneralError, PDFProviderUnavailableError
@@ -34,10 +36,10 @@ class MockAPTOPdfProvider(PdfProvider):
         return_url: str,
         interaction: LicenceInteraction,
     ):
-        if authority.name == "Barnet":
+        if authority.name == os.getenv("MOCK_APTO_ERROR_AUTHORITY"):
             raise PDFGenerationGeneralError("Mocking general error with Barnet")
 
-        if authority.name == "York":
+        if authority.name == os.getenv("MOCK_APTO_UNAVAILABLE_AUTHORITY"):
             raise PDFProviderUnavailableError("Mocking PDF Generation unavailable response with York")
 
         if customisation.is_fee_required and customisation.fee_calculation_instructions:
@@ -52,7 +54,11 @@ class MockAPTOPdfProvider(PdfProvider):
             buffer.seek(0)
             return buffer
 
-    def flatten_pdf(self):
+    def flatten_pdf(self, application: SimpleUploadedFile):
+
+        if application.name == os.getenv("MOCK_APTO_FLATTEN_ERROR_FILE_NAME"):
+            return None
+
         with open(
             "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
         ) as response_body:

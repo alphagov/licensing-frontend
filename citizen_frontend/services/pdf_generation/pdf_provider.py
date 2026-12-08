@@ -77,10 +77,10 @@ class APTOPdfProvider(PdfProvider):
     def flatten_pdf(self, application_bytes):
         try:
             if not self.is_available_to_process_pdf_form():
-                # TODO should this be a warning...?
-                logger.error("APTO status is not available to process pdf.")
+                logger.warning("APTO status is not available to process pdf.")
                 return None
 
+            logger.info("Requesting flattened PDF")
             multi_part = MultipartEncoder(
                 fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
                 boundary=self.boundary,
@@ -93,23 +93,26 @@ class APTOPdfProvider(PdfProvider):
                 headers={"Content-Type": "application/pdf"},
             )
 
-            # TODO a non 200 response does not throw error...
-            #  logged as warnings => left for the periodic jobs to pick up
             response.raise_for_status()
 
             return self.parse_flattened_pdf_response(response)
         except HTTPError as e:
-            # TODO this may need to be a warning, and broken down by status code.
+            if e.response.status_code == 400:
+                logger.warning("The request contained no PDF or the PDF did not contain an XFA form")
+
+            if e.response.status_code == 500:
+                logger.warning("The LiveCycle server failed to process the form")
+
             logger.error(e)
             return None
         except PDFFlattenError as e:
-            # TODO should this be a warning..?
-            logger.error(e)
+            logger.warning(e)
             return None
 
     @staticmethod
     def parse_flattened_pdf_response(response) -> tuple[BytesIO, dict] | None:
         try:
+            logger.info("Parsing APTO response")
             response_parts = MultipartDecoder.from_response(response)
 
             json_response = None
@@ -131,7 +134,6 @@ class APTOPdfProvider(PdfProvider):
 
         if not flattened_pdf_data or not json_response:
             raise PDFFlattenError("APTO response does not contain expected body.")
-        # TODO should we wrap flattened_pdf_data in a bytesIO object...?
         return BytesIO(flattened_pdf_data), json_response
 
     def is_pdf_form_available_for_download(self) -> bool:
