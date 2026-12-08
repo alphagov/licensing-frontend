@@ -17,7 +17,7 @@ from conftest import (
     TEST_LICENCE,
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
-from requests import HTTPError
+from requests import HTTPError, Response
 from requests_toolbelt import ImproperBodyPartContentException, MultipartEncoder
 
 from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
@@ -160,7 +160,7 @@ def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
 
 
 def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
-    mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError)
+    mocker.patch.object(apto_pdf_provider.session, "post", side_effect=HTTPError(response=Response()))
 
     actual = apto_pdf_provider.flatten_pdf(create_test_file())
 
