@@ -118,10 +118,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
         kwargs["url"]
         == f"{os.getenv('APTO_REQUEST_BASE_URL')}/Licence/{TEST_LICENCE.licence_interactions[0].form.form_ref_number}"
     )
-    assert kwargs["timeout"] == (
-        float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)),
-        int(os.getenv("APTO_SOCKET_TIMEOUT", 3)),
-    )
+    assert kwargs["timeout"] == (3.05, 3)
     assert kwargs["headers"]["Content-Type"] == "text/xml"
     encoder = kwargs["data"]
 
