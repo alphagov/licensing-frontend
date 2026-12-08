@@ -35,6 +35,10 @@ to test and run this project.
 
 The python virtual environment should be automatically activated by mise. If it hasn't, run `source .venv/bin/activate`.
 
+One dependency not handled by uv is libmagic, this needs to be installed via brew for python-magic to work.
+`brew install libmagic`
+This is used to check mime-types of different files upon licence application form submission and file upload.
+
 ## Pre-Commit
 
 This project uses `pre-commit`. Run `pre-commit install` to setup the correct pre-commit git hooks.

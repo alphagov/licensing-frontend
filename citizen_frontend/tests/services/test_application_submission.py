@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import pytest
 from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
+from common.services.virus_scanner import ScanResult
 from conftest import (
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_NO_FEE,
@@ -23,23 +24,11 @@ from citizen_frontend.services.application_submission import Application, Applic
 
 MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
-VALID_FORM_SUBMISSION = {
-    "email": "anemail@example.com",
-    "confirmation_email": "anemail@example.com",
-    "application_upload": SimpleUploadedFile(
-        name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-    ),
-    "supporting_document_0": SimpleUploadedFile(
-        name="supporting_document_0.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-    ),
-    "declaration": "on",
-}
-
 
 @pytest.fixture
 def mock_application():
     yield Application(
-        email=VALID_FORM_SUBMISSION["email"],
+        email="anemail@example.com",
         files={
             "application_upload": SimpleUploadedFile(
                 name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
@@ -57,30 +46,36 @@ def mock_application():
 
 
 @pytest.fixture
-def application_submission(mock_s3_service, mocker, mock_application, mock_uuid):
+def application_submission(mock_s3_service, mocker, mock_application, mock_uuid, mock_virus_scanner):
     service = ApplicationSubmission(mock_application)
     mocker.patch.object(service, "licence_application_repository")
+    mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
     yield service
 
 
 @pytest.fixture
-def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_service):
+def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_service, mock_virus_scanner):
     ni_application = deepcopy(mock_application)
     ni_application.authority.countries[0] = "NI"
+
     service = ApplicationSubmission(ni_application)
 
     mocker.patch.object(service, "licence_application_repository")
+    mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
     yield service
 
 
-def test_application_submission_uploads_submitted_forms_to_s3(
-    mock_s3, application_submission, mock_uuid, mock_s3_client
+def test_application_submission_uploads_submitted_documents_to_s3(
+    mock_s3, application_submission, mock_uuid, mock_s3_client, mocker
 ):
+    application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
     mock_file_upload = SimpleUploadedFile(
         name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
     )
 
     application_submission._upload_document(mock_file_upload, f"{TEST_UUID}/{mock_file_upload.name}")
+
+    application_submission.virus_scanner.scan_file.assert_called()
 
     file = mock_s3_client.get_object(
         Bucket="test-bucket",
@@ -89,7 +84,7 @@ def test_application_submission_uploads_submitted_forms_to_s3(
     assert file["Body"].read() == MOCK_PDF_CONTENT
 
 
-def test_upload_supporting_documents_uploads(application_submission, mocker, mock_uuid):
+def test_supporting_documents_uploaded_when_present(application_submission, mocker, mock_uuid):
     mocker.patch.object(application_submission, "_upload_document")
     mock_object_creation = mocker.patch.object(application_submission, "_create_supporting_document_entry_objects")
 
@@ -105,6 +100,32 @@ def test_upload_supporting_documents_uploads(application_submission, mocker, moc
     )
 
     mock_object_creation.assert_called()
+
+
+def test_supporting_documents_not_uploaded_when_not_in_application(
+    mock_s3_service, mocker, mock_uuid, mock_virus_scanner
+):
+    application = Application(
+        email="anemail@example.com",
+        files={
+            "application_upload": SimpleUploadedFile(
+                name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
+            ),
+        },
+        licence=TEST_LICENCE,
+        authority=TEST_AUTHORITY,
+        customisation=TEST_CUSTOMISATION_NO_FEE,
+        interaction=TEST_LICENCE.licence_interactions[0],
+        are_supporting_documents_online=True,
+    )
+    service_under_test = ApplicationSubmission(application)
+    mocker.patch.object(service_under_test, "virus_scanner", return_value=mock_virus_scanner)
+    mocker.patch.object(service_under_test, "_upload_document")
+
+    service_under_test._upload_supporting_documents()
+
+    assert service_under_test.supporting_document_files == {}
+    service_under_test._upload_document.assert_not_called()
 
 
 def test_create_application_document_returns_expected_object(application_submission, mock_uuid):
@@ -126,38 +147,7 @@ def test_create_application_document_returns_expected_object(application_submiss
     assert actual._id == expected_object._id
 
 
-def test_application_submission_virus_scans_files_before_uploading_on_submit():
-    # TODO separate ticket
-    pass
-
-
-@pytest.mark.parametrize("error", [DataIntegrityError, DocumentDBError])
-def test_submit_handles_application_licence_repository_errors(
-    application_submission, mock_s3, mock_licence_application_repo, error, mocker
-):
-    mocker.patch.object(
-        application_submission.licence_application_repository,
-        "create_new_licence_application",
-        side_effect=error,
-    )
-
-    with pytest.raises(LicenceSubmissionError):
-        application_submission.submit()
-
-
-def test_submit_handles_document_storage_errors(application_submission, mock_s3, mock_licence_application_repo, mocker):
-    mocker.patch.object(
-        application_submission.licence_application_repository,
-        "create_new_licence_application",
-        side_effect=DocumentStorageError,
-    )
-
-    with pytest.raises(LicenceSubmissionError):
-        application_submission.submit()
-
-
 def test_submit_creates_new_entry_in_licence_applications(application_submission, mock_s3, mock_uuid, mocker):
-
     application_submission.application.are_supporting_documents_online = True
 
     supporting_docs = mocker.patch.object(
@@ -183,6 +173,7 @@ def test_submit_creates_new_entry_in_licence_applications(application_submission
             ),
         ),
     )
+    application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
 
     application_submission.submit()
 
@@ -192,10 +183,6 @@ def test_submit_creates_new_entry_in_licence_applications(application_submission
         application_submission=application_submission.application,
         expected_processing_date=application_submission.expected_processing_date,
     )
-
-
-def test_submit_creates_new_entry_in_licence_applications_no_fee_posted_documents():
-    pass
 
 
 def test_calculate_expected_processing_date_only_working_days_false(application_submission):
@@ -262,3 +249,38 @@ def test_calculate_expected_processing_date_handles_division_holidays(
 
     actual = application_submission_under_test._calculate_expected_processing_date()
     assert actual == expected_date
+
+
+@pytest.mark.parametrize("error", [DataIntegrityError, DocumentDBError])
+def test_submit_handles_application_licence_repository_errors(
+    application_submission, mock_s3, mock_licence_application_repo, error, mocker
+):
+    mocker.patch.object(
+        application_submission.licence_application_repository,
+        "create_new_licence_application",
+        side_effect=error,
+    )
+
+    with pytest.raises(LicenceSubmissionError):
+        application_submission.submit()
+
+
+def test_submit_handles_document_storage_errors(application_submission, mock_s3, mock_licence_application_repo, mocker):
+    mocker.patch.object(
+        application_submission.licence_application_repository,
+        "create_new_licence_application",
+        side_effect=DocumentStorageError,
+    )
+
+    with pytest.raises(LicenceSubmissionError):
+        application_submission.submit()
+
+
+def test_upload_document_handles_virus_found(application_submission, mock_s3, mock_licence_application_repo, mocker):
+    application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
+
+    with pytest.raises(LicenceSubmissionError):
+        application_submission._upload_document(
+            SimpleUploadedFile(name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT),
+            "path",
+        )

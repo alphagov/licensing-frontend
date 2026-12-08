@@ -8,6 +8,11 @@ from django.core.validators import FileExtensionValidator
 from django.template.loader import render_to_string
 
 from citizen_frontend.enums.accepted_file_extension import SupportedDocumentFileExtensions
+from citizen_frontend.forms.file_validation import (
+    validate_accepted_mime_type,
+    validate_file_is_pdf,
+    validate_max_file_size,
+)
 
 logger = logging.getLogger(__name__)
 logger.level = logging.INFO
@@ -37,7 +42,7 @@ class ApplicationSubmissionForm(forms.Form):
     application_upload = forms.FileField(
         help_text="Please attach the completed application form below.",
         error_messages={"required": "Please provide filled Application form in PDF format"},
-        validators=[FileExtensionValidator(allowed_extensions=["pdf"])],
+        validators=[FileExtensionValidator(allowed_extensions=["pdf"]), validate_file_is_pdf],
         label="Application Form",
         widget=forms.FileInput(
             attrs={
@@ -106,7 +111,12 @@ class ApplicationSubmissionForm(forms.Form):
                 widget=forms.FileInput(
                     attrs={"data-testid": f"supporting-document-upload-{index}", "class": "govuk-file-upload"}
                 ),
-                validators=[FileExtensionValidator(allowed_extensions=accepted_file_extensions)],
+                validators=[
+                    FileExtensionValidator(allowed_extensions=accepted_file_extensions),
+                    # Hardcoded max mb size
+                    validate_max_file_size(10),
+                    validate_accepted_mime_type,
+                ],
             )
 
             fieldset_additions.append(f"supporting_document_{index}")
@@ -157,3 +167,20 @@ class ApplicationSubmissionForm(forms.Form):
                 for index, _document in enumerate(mandatory_supporting_documents):
                     del self._errors[f"supporting_document_{index}"]
                     logger.info("Mandatory documents are being posted")
+
+        self.validate_maximum_upload_size(cleaned_data)
+
+    def validate_maximum_upload_size(self, cleaned_data, max_size_mb=70):
+        uploaded_documents_size_bytes = [cleaned_data.get("application_upload").size]
+
+        for index, _document in enumerate(self.customisation.supporting_document_definitions):
+            supporting_document = cleaned_data.get(f"supporting_document_{index}")
+            if supporting_document:
+                uploaded_documents_size_bytes.append(supporting_document.size)
+
+        max_upload_size_bytes = max_size_mb * 1024 * 1024
+        uploaded_file_size_bytes = sum(uploaded_documents_size_bytes)
+
+        if uploaded_file_size_bytes > max_upload_size_bytes:
+            logger.error("Maximum upload limit exceeded.")
+            raise forms.ValidationError(f"The total uploaded file size exceeds the maximum limit of {max_size_mb}mb")

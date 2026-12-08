@@ -10,6 +10,8 @@ dependencies = [
     "requests>=2.34.2",
     "whitenoise>=6.12.0",
     "boto3>=1.44.1",
+    "clamd>=1.0.2",
+    "python-magic>=0.4.27",
     "govuk-bank-holidays>=0.19",
 ]
 
