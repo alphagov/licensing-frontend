@@ -46,9 +46,6 @@ def new_payment(licence, customisation, application, callback_url):
 
     payment_parameters = base_params | provider_params
 
-    payment_redirect = ""
-    # TODO fill in the equivalent for this
-
     PaymentRepository.create_new_payment(
         application.application_reference_number,
         application.required_payment_amount,
@@ -57,7 +54,6 @@ def new_payment(licence, customisation, application, callback_url):
         payment_parameters,
         callback_url,
         authority_payment_account.send_test_payment,
-        payment_redirect,
     )
 
 
