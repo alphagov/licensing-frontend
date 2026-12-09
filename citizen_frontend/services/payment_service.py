@@ -3,9 +3,8 @@ from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
+from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
-
-from citizen_frontend.repository.payment_repository import PaymentRepository
 
 
 def new_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
@@ -47,7 +46,7 @@ def new_payment(licence: Licence, customisation: Customisation, application: Lic
     }
 
     payment_parameters = base_params | provider_params
-    return PaymentRepository().create_new_payment(
+    return Payment().create_new_payment(
         application.application_reference_number,
         application.required_payment_amount,
         application.authority,

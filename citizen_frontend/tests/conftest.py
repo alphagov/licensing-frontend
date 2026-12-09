@@ -38,7 +38,6 @@ from citizen_frontend.api.models.api_responses import (
 from citizen_frontend.enums.licence_interactions import LicenceInteractions
 from citizen_frontend.enums.payment_type import PaymentType
 from citizen_frontend.repository.licence_application_repository import CounterRepository, LicenceApplicationRepository
-from citizen_frontend.repository.payment_repository import PaymentRepository
 from citizen_frontend.services.document_storage import S3Service
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
@@ -176,15 +175,6 @@ def mock_authority_repository(mocker):
 @pytest.fixture
 def mock_licence_repository(mocker):
     return mocker.patch.object(licence_lookup_service, "licence_repository", autospec=True)
-
-
-@pytest.fixture
-def mock_payment_repository(mocker):
-    repo = PaymentRepository()
-    mocker.patch.object(repo.model.objects, "get")
-    mocker.patch.object(repo.model, "save")
-    mocker.patch.object(repo.model, "full_clean")
-    yield repo
 
 
 TEST_LICENCE_DETAIL = LicenceDetail(
