@@ -177,7 +177,9 @@ def test_form_submission_redirect_to_correct_page_with_correct_heading(
     application.delete()
 
 
-def test_(page: Page, ministack_s3):
+def test_a_fixed_fee_application_submission_redirects_to_correct_page_with_matching_new_payment_details(
+    page: Page, ministack_s3
+):
     os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
     page.goto(f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form")
 
@@ -206,3 +208,4 @@ def test_(page: Page, ministack_s3):
     payment = Payment.objects.get(application_reference=application_id)
     expect(page.get_by_test_id("fee-info")).to_contain_text(payment.amount.format_to_string_in_pounds)
     expect(page.get_by_test_id("fee-info")).to_contain_text(payment.payment_provider)
+    expect(page.get_by_test_id("pay-button")).to_contain_text(payment.payment_provider)
