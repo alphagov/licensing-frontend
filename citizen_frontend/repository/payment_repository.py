@@ -1,5 +1,5 @@
 from common.enums.payment_status import PaymentStatuses
-from common.models.payment import Payment
+from common.models.payment import Payment, PaymentStatus
 from common.models.shared_models import PaymentAmount
 
 
@@ -24,7 +24,7 @@ class PaymentRepository:
                 "payment_account_id": payment_account_id,
                 "payment_provider": payment_provider,
                 "payment_parameters": payment_params,
-                "payment_status": PaymentStatuses.CREATED,
+                "payment_status": PaymentStatus(PaymentStatuses.CREATED.value),
                 "request_url": "",
                 "callback_url": callback_url,
                 "is_test": send_test_payment,

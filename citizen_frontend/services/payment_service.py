@@ -1,13 +1,15 @@
 from common.enums.payment_providers import PaymentProviders
 from common.models.authority_payment_account import AuthorityPaymentAccount
+from common.models.interaction_customisation import Customisation
+from common.models.licence import Licence
+from common.models.licence_application import LicenceApplication
 from common.models.shared_models import PaymentAccount
 
-from citizen_frontend.repository.authority_payment_account_repository import AuthorityPaymentAccountRepository
 from citizen_frontend.repository.payment_repository import PaymentRepository
 
 
-def new_payment(licence, customisation, application, callback_url):
-    authority_payment_account = AuthorityPaymentAccountRepository.get_authority_payment_account_by_authority(
+def new_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
+    authority_payment_account = AuthorityPaymentAccount().get_authority_payment_account_by_authority(
         application.authority
     )
     if not authority_payment_account:
@@ -45,15 +47,16 @@ def new_payment(licence, customisation, application, callback_url):
     }
 
     payment_parameters = base_params | provider_params
-
-    PaymentRepository.create_new_payment(
+    return PaymentRepository().create_new_payment(
         application.application_reference_number,
         application.required_payment_amount,
         application.authority,
         authority_payment_account.payment_provider.title(),
         payment_parameters,
         callback_url,
-        authority_payment_account.send_test_payment,
+        authority_payment_account.send_test_payment
+        if authority_payment_account.send_test_payment is not None
+        else False,
     )
 
 

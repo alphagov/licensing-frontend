@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import boto3
 import pytest
 from common.models.licence_application import LicenceApplication
+from common.models.payment import Payment
 from conftest import BASE_URL, TEST_FOOD_PREMISES_APPLY_FORM_URL, TEST_TEMP_EVENT_APPLY_FORM_URL
 from playwright.sync_api import Page, expect
 
@@ -26,9 +27,9 @@ def ministack_s3():
     yield
 
     content = s3.list_objects(Bucket="test-bucket").get("Contents")
-
-    for object in content:
-        s3.delete_object(Bucket="test-bucket", Key=object["Key"])
+    if content:
+        for object in content:
+            s3.delete_object(Bucket="test-bucket", Key=object["Key"])
 
     s3.delete_bucket(Bucket="test-bucket")
 
@@ -174,3 +175,34 @@ def test_form_submission_redirect_to_correct_page_with_correct_heading(
     assert application.applicant_email == "example@email.com"
     assert application.is_fee_required is has_fee
     application.delete()
+
+
+def test_(page: Page, ministack_s3):
+    os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+    page.goto(f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form")
+
+    page.get_by_test_id("email-field").fill("example@email.com")
+    page.get_by_test_id("confirmation-email-field").fill("example@email.com")
+
+    application_upload = page.get_by_test_id("application-upload")
+    application_upload.set_input_files("citizen_frontend/tests/resources/Fish_Dealers_Licence.pdf")
+
+    declaration_checkbox = page.get_by_test_id("declaration-checkbox")
+    declaration_checkbox.click()
+
+    page.get_by_test_id("submit-button").click()
+
+    page.wait_for_url("**/uploaded?**")
+
+    # Pull newly created object id out of the url
+    redirect_url = page.url
+    parsed_url = urlparse(redirect_url)
+    query_params = parse_qs(parsed_url.query)
+    application_id = query_params.get("id", [None])[0]
+
+    expect(page.get_by_test_id("action-heading")).to_contain_text("Pay the licence fee")
+
+    # Check the newly created object against what has been filled in form
+    payment = Payment.objects.get(application_reference=application_id)
+    expect(page.get_by_test_id("fee-info")).to_contain_text(payment.amount.format_to_string_in_pounds)
+    expect(page.get_by_test_id("fee-info")).to_contain_text(payment.payment_provider)

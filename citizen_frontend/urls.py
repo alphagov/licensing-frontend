@@ -1,3 +1,4 @@
+from django.http.response import HttpResponse
 from django.urls import path
 
 from citizen_frontend.controllers.application_form_controller import generate_application_form
@@ -6,6 +7,11 @@ from citizen_frontend.controllers.begin_application import begin_application_ste
 from citizen_frontend.controllers.payment_licence_callback import payment_licence_callback
 
 from .controllers import pdf_form_controller
+
+
+def start_payment(request, payment_id):
+    return HttpResponse("Hello World")
+
 
 urlpatterns = [
     path(
@@ -33,4 +39,5 @@ urlpatterns = [
         application_uploaded,
         name="application_uploaded",
     ),
+    path("start-payment/<str:payment_id>", start_payment, name="start_payment"),
 ]
