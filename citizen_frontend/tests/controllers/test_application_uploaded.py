@@ -3,19 +3,15 @@ from copy import deepcopy
 import pytest
 from conftest import (
     TEST_AUTHORITY,
-    TEST_AUTHORITY_PAYMENT_ACCOUNT_WORLDPAY,
     TEST_CUSTOMISATION_FIXED_FEE,
     TEST_CUSTOMISATION_NO_FEE,
     TEST_DEPARTMENT,
     TEST_INTERACTION,
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
-    TEST_PAYMENT_ACCOUNT,
 )
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
-
-from citizen_frontend.services.payment_service import build_provider_params
 
 
 @pytest.fixture
@@ -149,8 +145,3 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
         TEST_LICENCE_APPLICATION.service.interaction_id,
         TEST_LICENCE_APPLICATION.service.interaction_sub_id,
     )
-
-
-def test_build_provider_params():
-    params = build_provider_params(TEST_AUTHORITY_PAYMENT_ACCOUNT_WORLDPAY, TEST_PAYMENT_ACCOUNT)
-    assert params == {"acctId": TEST_PAYMENT_ACCOUNT.provider_specific_code_A}

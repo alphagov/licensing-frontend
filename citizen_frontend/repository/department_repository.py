@@ -1,6 +1,6 @@
 from common.models.department import Department
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db.utils import DatabaseError
+from django.db import DatabaseError
 
 from citizen_frontend.exceptions import DataIntegrityError, DocumentDBError
 
