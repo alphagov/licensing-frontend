@@ -10,13 +10,13 @@ from common.models.authority import Authority
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
+from common.models.setting import Setting
 from django.template.loader import render_to_string
 from requests import HTTPError
 from requests.adapters import HTTPAdapter
 from requests_toolbelt import MultipartDecoder, MultipartEncoder
 
 from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
-from citizen_frontend.repository.base_repo import SettingsRepo
 from citizen_frontend.services.pdf_generation.mock_apto_provider import MockAPTOPdfProvider, PdfProvider
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ class AptoStatuses(StrEnum):
 
 class APTOPdfProvider(PdfProvider):
     def __init__(self):
-        self.settings_repo = SettingsRepo()
+        self.settings = Setting()
         self.host = os.getenv("APTO_REQUEST_BASE_URL")
         self.session = self.configure_apto_session()
         self.boundary = "-----{}}AAA{{}-----"
@@ -138,12 +138,12 @@ class APTOPdfProvider(PdfProvider):
 
     def is_pdf_form_available_for_download(self) -> bool:
         logger.info("Checking APTO status to download PDF form")
-        status = self.settings_repo.get_setting(key="aptoStatus")
+        status = self.settings.get_setting(key="aptoStatus")
         return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
 
     def is_available_to_process_pdf_form(self) -> bool:
         logger.info("Checking APTO status to process PDF form")
-        status = self.settings_repo.get_setting(key="aptoStatus")
+        status = self.settings.get_setting(key="aptoStatus")
         return status == AptoStatuses.AVAILABLE
 
     @staticmethod
