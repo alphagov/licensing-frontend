@@ -10,6 +10,7 @@ from common.models.authority import Authority
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
+from django.core.exceptions import MultipleObjectsReturned, ObjectDoesNotExist
 from django.template.loader import render_to_string
 from requests import HTTPError
 from requests.adapters import HTTPAdapter
@@ -66,6 +67,10 @@ class APTOPdfProvider(PdfProvider):
         except HTTPError as e:
             logger.error(e)
             raise PDFGenerationGeneralError(f"Received error from APTO: {e}") from e
+        except (ObjectDoesNotExist, MultipleObjectsReturned) as e:
+            logger.error(e)
+            logger.error("Failed to retrieve APTO status")
+            raise PDFProviderUnavailableError("PDF Generation not available") from e
 
     def flatten_pdf(self, application_bytes):
         try:
@@ -100,6 +105,10 @@ class APTOPdfProvider(PdfProvider):
             return None
         except PDFFlattenError as e:
             logger.warning(e)
+            return None
+        except (ObjectDoesNotExist, MultipleObjectsReturned) as e:
+            logger.warning(e)
+            logger.warning("Failed to retrieve APTO status")
             return None
 
     @staticmethod
