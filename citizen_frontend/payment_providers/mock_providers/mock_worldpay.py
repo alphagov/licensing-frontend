@@ -30,6 +30,7 @@ def create_response(data: dict):
     return MockWorldPayResponseForm(mock_response)
 
 
+# @csrf_exempt
 @require_POST
 def handle_payment(request):
     callback_url = "http://" + request.get_host() + reverse("worldpayCallback")
