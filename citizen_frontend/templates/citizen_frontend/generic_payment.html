@@ -1,9 +1,8 @@
 {% load crispy_forms_tags crispy_forms_gds %}
 <p class="govuk-body">Please wait while we redirect you to the payment system.</p>
 
-{% csrf_token %}
+<!--{% csrf_token %}-->
 {% crispy form %}
-<p class="govuk-body">If you are not redirected automatically in 10 seconds, click <input id="btn-continue" value="continue" type=submit></p>
 
 <html lang="en">
     <body>
@@ -11,16 +10,6 @@
             const form = document.getElementById("test");
             if (form) {
                 // form.requestSubmit()
-
-                const submitBtn = document.getElementById("btn-continue");
-
-                if (submitBtn) {
-                    submitBtn.addEventListener("click", (event) => {
-                        event.preventDefault();
-                        // Optional: inspect or modify form fields / hidden inputs here
-                        form.requestSubmit();
-                    });
-                }
             }
         </script>
     </body>
