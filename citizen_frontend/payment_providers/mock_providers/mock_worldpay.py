@@ -1,9 +1,14 @@
+import logging
+
 import requests
 from django.http import JsonResponse
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from citizen_frontend.payment_providers.forms.mock_forms import MockWorldPayRequestForm, MockWorldPayResponseForm
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 def create_response(data: dict):
@@ -40,4 +45,5 @@ def handle_payment(request):
         return JsonResponse(status=200, data=f"made call to callback url {callback_url}", safe=False)
 
     else:
+        logger.error(form_data.errors)
         return JsonResponse(status=400, data="Invalid request", safe=False)
