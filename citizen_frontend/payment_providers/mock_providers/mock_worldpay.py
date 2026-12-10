@@ -41,9 +41,7 @@ def handle_payment(request):
 
             if response_form.is_valid():
                 callback_url = reverse("worldpayCallback")
-                response = HttpResponseRedirect(callback_url)
-                response.status_code = 307
-                return response
+                return HttpResponseRedirect(callback_url, status=307)
 
         else:
             logger.error(form_data.errors)
