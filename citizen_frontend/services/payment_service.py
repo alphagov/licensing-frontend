@@ -8,6 +8,24 @@ from common.models.shared_models import PaymentAccount
 
 
 def new_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
+    authority_payment_account, payment_account = get_payment_accounts(application, customisation)
+    payment_parameters = build_payment_parameters(
+        application, authority_payment_account, customisation, licence, payment_account
+    )
+    return Payment().create_new_payment(
+        application_ref=application.application_reference_number,
+        amount=application.required_payment_amount,
+        payment_account_id=application.authority,
+        payment_provider=authority_payment_account.payment_provider.title(),
+        payment_params=payment_parameters,
+        callback_url=callback_url,
+        send_test_payment=bool(authority_payment_account.send_test_payment),
+    )
+
+
+def get_payment_accounts(
+    application: LicenceApplication, customisation: Customisation
+) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
     authority_payment_account = AuthorityPaymentAccount().get_authority_payment_account_by_authority(
         application.authority
     )
@@ -16,47 +34,46 @@ def new_payment(licence: Licence, customisation: Customisation, application: Lic
 
     payment_account_name = customisation.payment_account
     if not payment_account_name:
+        service = application.service
         raise Exception(
             f"No Payment Account has been set for interaction "
-            f"{application.service.licence_code}, "
-            f"{application.service.interaction_id}, "
-            f"{application.service.interaction_sub_id}"
+            f"{service.licence_code}, "
+            f"{service.interaction_id}, "
+            f"{service.interaction_sub_id}"
         )
 
-    payment_account = next(
+    payment_account: PaymentAccount | None = next(
         (account for account in (authority_payment_account.accounts or []) if account.name == payment_account_name),
         None,
     )
     if not payment_account:
         raise Exception(f"No Payment Account named {payment_account_name} for authority: {application.authority}")
 
+    return authority_payment_account, payment_account
+
+
+def build_payment_parameters(
+    application: LicenceApplication,
+    authority_payment_account,
+    customisation: Customisation,
+    licence: Licence,
+    payment_account,
+) -> dict:
+    provider_params = build_provider_params(authority_payment_account, payment_account)
+    if not provider_params:
+        raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
+
     service = application.service
     description = (
         f"{licence.name} ({service.licence_code}-{service.interaction_id:02d}-{service.interaction_sub_id:02d})"
     )
 
-    provider_params = build_provider_params(authority_payment_account, payment_account)
-    if not provider_params:
-        raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
-
     base_params = {
         "description": description,
         "purchaseCode": customisation.purchase_code or "",
-        "paymentAccountName": payment_account_name,
+        "paymentAccountName": payment_account.name,
     }
-
-    payment_parameters = base_params | provider_params
-    return Payment().create_new_payment(
-        application.application_reference_number,
-        application.required_payment_amount,
-        application.authority,
-        authority_payment_account.payment_provider.title(),
-        payment_parameters,
-        callback_url,
-        authority_payment_account.send_test_payment
-        if authority_payment_account.send_test_payment is not None
-        else False,
-    )
+    return base_params | provider_params
 
 
 def build_provider_params(auth_account: AuthorityPaymentAccount, account: PaymentAccount):
