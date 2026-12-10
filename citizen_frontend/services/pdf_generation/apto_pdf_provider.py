@@ -2,15 +2,14 @@ import base64
 import json
 import logging
 import os
-from enum import StrEnum
 from io import BytesIO
 
 import requests
+from common.models.apto_status_check import AptoStatusCheck
 from common.models.authority import Authority
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
-from common.models.setting import Setting
 from django.template.loader import render_to_string
 from requests import HTTPError
 from requests.adapters import HTTPAdapter
@@ -23,15 +22,9 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-class AptoStatuses(StrEnum):
-    AVAILABLE = "available"
-    DOWNLOAD_ONLY = "onlyForDownload"
-    NOT_AVAILABLE = "notAvailable"
-
-
 class APTOPdfProvider(PdfProvider):
     def __init__(self):
-        self.settings = Setting()
+        self.status_check = AptoStatusCheck
         self.host = os.getenv("APTO_REQUEST_BASE_URL")
         self.session = self.configure_apto_session()
         self.boundary = "-----{}}AAA{{}-----"
@@ -46,7 +39,7 @@ class APTOPdfProvider(PdfProvider):
         interaction: LicenceInteraction,
     ):
         try:
-            if not self.is_pdf_form_available_for_download():
+            if not self.status_check.is_pdf_form_available_for_download():
                 raise PDFProviderUnavailableError("PDF Generation not available")
 
             xml_bytes = self.create_xml_request(
@@ -76,7 +69,7 @@ class APTOPdfProvider(PdfProvider):
 
     def flatten_pdf(self, application_bytes):
         try:
-            if not self.is_available_to_process_pdf_form():
+            if not self.status_check.is_available_to_process_pdf_form():
                 logger.warning("APTO status is not available to process pdf.")
                 return None
 
@@ -135,16 +128,6 @@ class APTOPdfProvider(PdfProvider):
         if not flattened_pdf_data or not json_response:
             raise PDFFlattenError("APTO response does not contain expected body.")
         return BytesIO(flattened_pdf_data), json_response
-
-    def is_pdf_form_available_for_download(self) -> bool:
-        logger.info("Checking APTO status to download PDF form")
-        status = self.settings.get_setting(key="aptoStatus")
-        return status == AptoStatuses.AVAILABLE or status == AptoStatuses.DOWNLOAD_ONLY
-
-    def is_available_to_process_pdf_form(self) -> bool:
-        logger.info("Checking APTO status to process PDF form")
-        status = self.settings.get_setting(key="aptoStatus")
-        return status == AptoStatuses.AVAILABLE
 
     @staticmethod
     def configure_apto_session():

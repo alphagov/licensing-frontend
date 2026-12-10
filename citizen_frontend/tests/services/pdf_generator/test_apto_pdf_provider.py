@@ -21,14 +21,14 @@ from requests import HTTPError, Response
 from requests_toolbelt import ImproperBodyPartContentException, MultipartEncoder
 
 from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
-from citizen_frontend.services.pdf_generation.pdf_provider import APTOPdfProvider
+from citizen_frontend.services.pdf_generation.apto_pdf_provider import APTOPdfProvider
 
 
 @pytest.fixture
 def apto_pdf_provider(mocker):
     pdf_provider = APTOPdfProvider()
-    mocker.patch.object(pdf_provider, "is_pdf_form_available_for_download", return_value=True)
-    mocker.patch.object(pdf_provider, "is_available_to_process_pdf_form", return_value=True)
+    mocker.patch.object(pdf_provider.status_check, "is_pdf_form_available_for_download", return_value=True)
+    mocker.patch.object(pdf_provider.status_check, "is_available_to_process_pdf_form", return_value=True)
     yield pdf_provider
 
 
@@ -100,7 +100,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     ).encode("utf-8")
 
     xml_stream = BytesIO(expected_xml_request_body)
-    mocker.patch("citizen_frontend.services.pdf_generation.pdf_provider.BytesIO", return_value=xml_stream)
+    mocker.patch("citizen_frontend.services.pdf_generation.apto_pdf_provider.BytesIO", return_value=xml_stream)
 
     actual = apto_pdf_provider.request_pdf_form(
         authority=TEST_AUTHORITY,
@@ -111,7 +111,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
         return_url="",
     )
 
-    apto_pdf_provider.is_pdf_form_available_for_download.assert_called()
+    apto_pdf_provider.status_check.is_pdf_form_available_for_download.assert_called()
 
     _, kwargs = mock_post.call_args
     assert (
@@ -152,7 +152,7 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
 
 def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
-    mocker.patch.object(apto_pdf_provider, "is_available_to_process_pdf_form", return_value=False)
+    mocker.patch.object(apto_pdf_provider.status_check, "is_available_to_process_pdf_form", return_value=False)
 
     apto_pdf_provider.flatten_pdf(create_test_file())
 
@@ -203,7 +203,7 @@ def test_parse_flattened_pdf_response_throws_error_on_exception(apto_pdf_provide
 
 
 def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider):
-    apto_pdf_provider.is_pdf_form_available_for_download.return_value = False
+    apto_pdf_provider.status_check.is_pdf_form_available_for_download.return_value = False
     with pytest.raises(PDFProviderUnavailableError):
         apto_pdf_provider.request_pdf_form(
             authority=TEST_AUTHORITY,
