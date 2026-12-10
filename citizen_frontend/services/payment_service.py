@@ -7,7 +7,7 @@ from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
 
 
-def new_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
+def create_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
     authority_payment_account, payment_account = get_payment_accounts(application, customisation)
     payment_parameters = build_payment_parameters(
         application, authority_payment_account, customisation, licence, payment_account

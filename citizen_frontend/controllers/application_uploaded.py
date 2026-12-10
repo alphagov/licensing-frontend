@@ -50,7 +50,7 @@ def application_uploaded(request):
                 + "?id="
                 + application.application_reference_number
             )
-            payment = payment_service.new_payment(licence, customisation, application, callback_url)
+            payment = payment_service.create_payment(licence, customisation, application, callback_url)
             page_context = licence_prepayment_page(licence, authority, customisation, payment)
             return render(request, "citizen_frontend/licence_application_prepayment_page.html", page_context)
         else:
