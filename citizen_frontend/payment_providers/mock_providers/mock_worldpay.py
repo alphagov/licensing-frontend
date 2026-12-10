@@ -3,6 +3,7 @@ import logging
 import requests
 from django.http import JsonResponse
 from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from citizen_frontend.payment_providers.forms.mock_forms import MockWorldPayRequestForm, MockWorldPayResponseForm
@@ -30,7 +31,7 @@ def create_response(data: dict):
     return MockWorldPayResponseForm(mock_response)
 
 
-# @csrf_exempt
+@csrf_exempt
 @require_POST
 def handle_payment(request):
     callback_url = "http://" + request.get_host() + reverse("worldpayCallback")

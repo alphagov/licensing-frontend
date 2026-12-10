@@ -1,7 +1,7 @@
 import json
 
 from django.shortcuts import render
-from django.urls import path, reverse
+from django.urls import path
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from citizen_frontend.controllers.application_form_controller import generate_application_form
@@ -28,7 +28,7 @@ def test_payment_render(request):
         "instId": "id",
     }
 
-    form = MockWorldPayRequestForm(payment, method="POST", url=reverse("worldpay"))
+    form = MockWorldPayRequestForm(payment, method="POST", url="http://localhost:8000/fake/payment/worldpay")
     return render(request, "citizen_frontend/generic_payment.html", {"form": form, "action": form.helper.form_action})
 
 

@@ -3,14 +3,24 @@
 
 {% csrf_token %}
 {% crispy form %}
-<!--<p class="govuk-body">If you are not redirected automatically in 10 seconds, click <input id="btn-continue" value="continue" type=submit form="test"></p>-->
+<p class="govuk-body">If you are not redirected automatically in 10 seconds, click <input id="btn-continue" value="continue" type=submit></p>
 
 <html lang="en">
     <body>
         <script>
             const form = document.getElementById("test");
             if (form) {
-                 form.requestSubmit()
+                // form.requestSubmit()
+
+                const submitBtn = document.getElementById("btn-continue");
+
+                if (submitBtn) {
+                    submitBtn.addEventListener("click", (event) => {
+                        event.preventDefault();
+                        // Optional: inspect or modify form fields / hidden inputs here
+                        form.requestSubmit();
+                    });
+                }
             }
         </script>
     </body>

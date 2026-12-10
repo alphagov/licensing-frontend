@@ -2,7 +2,7 @@ import json
 from copy import deepcopy
 
 from crispy_forms.helper import FormHelper
-from crispy_forms_gds.layout import Button, Fieldset, Layout
+from crispy_forms_gds.layout import Fieldset, Layout
 from django import forms
 
 """
@@ -26,7 +26,6 @@ class MockWorldPayRequestForm(forms.Form):
     def __init__(self, *args, method=None, url=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.form_tag = True
         self.helper.form_id = "test"
         if method:
             self.helper.form_method = method.lower()
@@ -36,11 +35,9 @@ class MockWorldPayRequestForm(forms.Form):
             Fieldset(
                 "cartId", "callBackPW", "amount", "currency", "signature", "desc", "authValidTo", "acctId", "instId"
             ),
-            Button.primary(
-                "submit",
-                "continue",
-                data_testid="submit-button",
-            ),
+            # Submit("submit", "continue",
+            #     data_testid="submit-button",
+            # ),
         )
 
 
