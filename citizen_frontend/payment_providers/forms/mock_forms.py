@@ -2,8 +2,6 @@ import json
 from copy import deepcopy
 
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit
-from crispy_forms_gds.layout import Fieldset, Layout
 from django import forms
 
 """
@@ -32,18 +30,6 @@ class MockWorldPayRequestForm(forms.Form):
             self.helper.form_method = method.lower()
         if url:
             self.helper.form_action = url
-
-        layout = [
-            Fieldset(
-                "cartId", "callBackPW", "amount", "currency", "signature", "desc", "authValidTo", "acctId", "instId"
-            ),
-            Submit(
-                "",
-                "",
-                data_testid="submit-button",
-            ),
-        ]
-        self.helper.layout = Layout(*layout)
 
 
 class MockWorldPayResponseForm(forms.Form):

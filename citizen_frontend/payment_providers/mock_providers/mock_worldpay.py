@@ -1,7 +1,7 @@
 import logging
 
-import requests
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -34,21 +34,16 @@ def create_response(data: dict):
 @require_POST
 def handle_payment(request):
     try:
-        # callback_url = "http://" + request.get_host() + reverse("worldpayCallback")
-
         form_data = MockWorldPayRequestForm(request.POST)
 
         if form_data.is_valid():
             response_form = create_response(form_data.cleaned_data)
 
             if response_form.is_valid():
-                requests.post("http://localhost:8000/fake/payment/worldpayCallback", data=response_form.cleaned_data)
-
-            return JsonResponse(
-                status=200,
-                data="made call to callback url http://localhost:8000/fake/payment/worldpayCallback",
-                safe=False,
-            )
+                callback_url = reverse("worldpayCallback")
+                response = HttpResponseRedirect(callback_url)
+                response.status_code = 307
+                return response
 
         else:
             logger.error(form_data.errors)
