@@ -1,0 +1,204 @@
+import base64
+import json
+import logging
+import os
+from io import BytesIO
+
+import requests
+from common.models.apto_status_check import AptoStatusCheck
+from common.models.authority import Authority
+from common.models.department import Department
+from common.models.interaction_customisation import Customisation
+from common.models.licence import Licence, LicenceInteraction
+from django.core.exceptions import MultipleObjectsReturned, ObjectDoesNotExist
+from django.template.loader import render_to_string
+from requests import HTTPError
+from requests.adapters import HTTPAdapter
+from requests_toolbelt import MultipartDecoder, MultipartEncoder
+
+from citizen_frontend.exceptions import PDFFlattenError, PDFGenerationGeneralError, PDFProviderUnavailableError
+from citizen_frontend.services.pdf_generation.mock_apto_provider import MockAPTOPdfProvider, PdfProvider
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
+
+class APTOPdfProvider(PdfProvider):
+    def __init__(self):
+        self.status_check = AptoStatusCheck
+        self.host = os.getenv("APTO_REQUEST_BASE_URL")
+        self.session = self.configure_apto_session()
+        self.boundary = "-----{}}AAA{{}-----"
+
+    def request_pdf_form(
+        self,
+        authority: Authority,
+        licence: Licence,
+        customisation: Customisation,
+        department: Department,
+        return_url: str,
+        interaction: LicenceInteraction,
+    ):
+        try:
+            if not self.status_check.is_pdf_form_available_for_download():
+                raise PDFProviderUnavailableError("PDF Generation not available")
+
+            xml_bytes = self.create_xml_request(
+                licence, authority, customisation, department, interaction, return_url
+            ).encode("utf-8")
+
+            byte_stream = BytesIO(xml_bytes)
+
+            multi_part = MultipartEncoder(
+                fields={"AttachedData": ("customisationFile.xml", byte_stream, "text/xml")},
+                boundary=self.boundary,
+            )
+
+            response = self.session.post(
+                url=f"{self.host}/Licence/{interaction.form.form_ref_number}",
+                data=multi_part,
+                timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+                headers={"Content-Type": "text/xml"},
+            )
+
+            response.raise_for_status()
+
+            return response.content
+        except HTTPError as e:
+            logger.error(e)
+            raise PDFGenerationGeneralError(f"Received error from APTO: {e}") from e
+        except (ObjectDoesNotExist, MultipleObjectsReturned) as e:
+            logger.error(e)
+            logger.error("Failed to retrieve APTO status")
+            raise PDFProviderUnavailableError("PDF Generation not available") from e
+
+    def flatten_pdf(self, application_bytes):
+        try:
+            if not self.status_check.is_available_to_process_pdf_form():
+                logger.warning("APTO status is not available to process pdf.")
+                return None
+
+            logger.info("Requesting flattened PDF")
+            multi_part = MultipartEncoder(
+                fields={"file": ("application.pdf", application_bytes.read(), "application/pdf")},
+                boundary=self.boundary,
+            )
+
+            response = self.session.post(
+                url=f"{self.host}/ProcessForm.json",
+                data=multi_part,
+                timeout=(float(os.getenv("APTO_CONNECTION_TIMEOUT", 3.05)), int(os.getenv("APTO_SOCKET_TIMEOUT", 3))),
+                headers={"Content-Type": "application/pdf"},
+            )
+
+            response.raise_for_status()
+
+            return self.parse_flattened_pdf_response(response)
+        except HTTPError as e:
+            if e.response.status_code == 400:
+                logger.warning("The request contained no PDF or the PDF did not contain an XFA form")
+
+            if e.response.status_code == 500:
+                logger.warning("The LiveCycle server failed to process the form")
+
+            logger.error(e)
+            return None
+        except PDFFlattenError as e:
+            logger.warning(e)
+            return None
+        except (ObjectDoesNotExist, MultipleObjectsReturned) as e:
+            logger.warning(e)
+            logger.warning("Failed to retrieve APTO status")
+            return None
+
+    @staticmethod
+    def parse_flattened_pdf_response(response) -> tuple[BytesIO, dict] | None:
+        try:
+            logger.info("Parsing APTO response")
+            response_parts = MultipartDecoder.from_response(response)
+
+            json_response = None
+            flattened_pdf_data = None
+
+            for part in response_parts.parts:
+                content_type = part.headers.get(b"Content-Type")
+                if content_type == b"application/pdf":
+                    # It's assumed that this part is base64 encoded following the current scala application.
+                    encoding = part.headers.get(b"Content-Transfer-Encoding", b"").strip().lower()
+                    flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
+                if content_type == b"application/json":
+                    json_response = json.loads(part.content)
+            #       fee = json_response["CommonSections"]["PaymentDetails"]["Payment"]
+
+        except Exception as e:
+            logger.error(e)
+            raise PDFFlattenError("Failed to parse APTO response.") from e
+
+        if not flattened_pdf_data or not json_response:
+            raise PDFFlattenError("APTO response does not contain expected body.")
+        return BytesIO(flattened_pdf_data), json_response
+
+    @staticmethod
+    def configure_apto_session():
+        logger.info("Configuring request session for APTO request")
+        session = requests.Session()
+
+        adapter = HTTPAdapter(
+            pool_connections=1,
+            pool_maxsize=int(os.getenv("APTO_MAX_CONNECTIONS_PER_ROUTE", 16)),
+            pool_block=True,
+        )
+        #   pool_block=True limits concurrency, but it waits forever.
+        #   Scala would give up after 2 seconds. If that matters,
+        #   wrap the call in a threading.BoundedSemaphore(16) and use acquire(timeout=2.0).
+        #   Return Error if it times out.
+
+        session.mount("https://", adapter)
+        return session
+
+    @staticmethod
+    def create_xml_request(
+        licence: Licence,
+        authority: Authority,
+        customisation: Customisation,
+        department: Department,
+        interaction: LicenceInteraction,
+        return_url: str,
+    ):
+        logger.info("Creating XML string for APTO request")
+
+        modified_declarations = (
+            [declaration.replace("&pound;", "\u00a3") for declaration in customisation.declarations]
+            if customisation.declarations
+            else None
+        )
+        modified_calculations = (
+            [calculation.replace("&pound;", "\u00a3") for calculation in customisation.fee_calculation_instructions]
+            if customisation.fee_calculation_instructions
+            else None
+        )
+
+        fee_amount = (
+            customisation.fixed_fee_amount.format_to_string_in_pounds
+            if customisation.is_fee_required and customisation.fixed_fee_amount
+            else "0"
+        )
+
+        context = {
+            "return_url": return_url,
+            "authority": authority,
+            "department": department,
+            "interaction": interaction,
+            "licence": licence,
+            "customisation": customisation,
+            "fixed_fee_amount": fee_amount,
+            "modified_declarations": modified_declarations,
+            "modified_calculations": modified_calculations,
+        }
+        return render_to_string("citizen_frontend/pdf_generation/apto_template.xml", context)
+
+
+def get_pdf_provider():
+    return (
+        MockAPTOPdfProvider() if os.getenv("IS_PRODUCTION", "true").lower() not in ["true", "1"] else APTOPdfProvider()
+    )

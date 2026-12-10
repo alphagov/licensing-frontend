@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from citizen_frontend.exceptions import FormNotFoundException
 from citizen_frontend.repository.department_repository import DepartmentRepository
-from citizen_frontend.services.pdf_generation.pdf_provider import get_pdf_provider
+from citizen_frontend.services.pdf_generation.apto_pdf_provider import get_pdf_provider
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
