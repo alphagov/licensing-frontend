@@ -5,6 +5,7 @@ from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication, Service
 from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
+from django.core.exceptions import ObjectDoesNotExist
 
 
 def create_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
@@ -30,7 +31,7 @@ def get_payment_accounts(
         AuthorityPaymentAccount().get_authority_payment_account_by_authority(application.authority)
     )
     if not authority_payment_account:
-        raise Exception(f"No Authority Payment Account found for {application.authority}")
+        raise ObjectDoesNotExist(f"No Authority Payment Account found for {application.authority}")
 
     payment_account_name = customisation.payment_account
     if not payment_account_name:

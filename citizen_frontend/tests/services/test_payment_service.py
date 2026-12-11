@@ -7,6 +7,7 @@ from conftest import (
     TEST_LICENCE_APPLICATION,
     TEST_PAYMENT_ACCOUNT,
 )
+from django.core.exceptions import ObjectDoesNotExist
 
 from citizen_frontend.services.payment_service import build_provider_params, get_payment_accounts
 
@@ -62,3 +63,13 @@ def test_get_payment_accounts_returns_matching_account(mock_get_authority_paymen
 
     assert auth_pay_acc == TEST_AUTHORITY_PAYMENT_ACCOUNT
     assert pay_acc == TEST_PAYMENT_ACCOUNT
+
+
+def test_get_payment_accounts_raises_exception_when_no_authority_payment_account_found(
+    mock_get_authority_payment_account_by_authority,
+):
+    mock_get_authority_payment_account_by_authority.return_value = None
+    with pytest.raises(ObjectDoesNotExist) as e:
+        get_payment_accounts(TEST_LICENCE_APPLICATION, TEST_CUSTOMISATION_FIXED_FEE)
+
+    assert e.value.args[0] == f"No Authority Payment Account found for {TEST_LICENCE_APPLICATION.authority}"
