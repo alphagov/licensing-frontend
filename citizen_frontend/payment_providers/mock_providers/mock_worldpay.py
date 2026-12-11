@@ -1,9 +1,15 @@
-import requests
-from django.http import JsonResponse
+import logging
+from urllib.parse import urlencode
+
+from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from citizen_frontend.payment_providers.forms.mock_forms import MockWorldPayRequestForm, MockWorldPayResponseForm
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 def create_response(data: dict):
@@ -25,19 +31,24 @@ def create_response(data: dict):
     return MockWorldPayResponseForm(mock_response)
 
 
+@csrf_exempt
 @require_POST
 def handle_payment(request):
-    callback_url = "http://" + request.get_host() + reverse("worldpayCallback")
+    try:
+        form_data = MockWorldPayRequestForm(request.POST)
 
-    form_data = MockWorldPayRequestForm(request.POST)
+        if form_data.is_valid():
+            response_form = create_response(form_data.cleaned_data)
 
-    if form_data.is_valid():
-        response_form = create_response(form_data.cleaned_data)
+            if response_form.is_valid():
+                callback_url = reverse("worldpayCallback")
+                query_string = urlencode(response_form.cleaned_data)
+                url = f"{callback_url}?{query_string}"
+                return HttpResponseRedirect(url, status=307)
 
-        if response_form.is_valid():
-            requests.post(callback_url, data=response_form.cleaned_data)
-
-        return JsonResponse(status=200, data=f"made call to callback url {callback_url}", safe=False)
-
-    else:
-        return JsonResponse(status=400, data="Invalid request", safe=False)
+        else:
+            logger.error(form_data.errors)
+            return JsonResponse(status=400, data="Invalid request", safe=False)
+    except Exception as ex:
+        logger.error(ex)
+        return JsonResponse(status=500, data="An error occurred handling payment request", safe=False)

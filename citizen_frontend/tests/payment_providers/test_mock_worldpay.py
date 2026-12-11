@@ -1,3 +1,5 @@
+from urllib.parse import parse_qsl, urlsplit
+
 import pytest
 import requests
 from django.urls import reverse
@@ -27,14 +29,15 @@ def test_mock_worldpay_handles_successful_payment_request(client, mock_post):
     )
 
     response = client.post(reverse("worldpay"), data=SUCCESSFUL_PAYMENT_REQUEST)
+    parsed_response = urlsplit(response.url)
 
-    mock_post.assert_called()
-    assert response.status_code == 200
+    assert response.status_code == 307
+    assert parsed_response.path == reverse("worldpayCallback")
 
     if expect_return_form.is_valid():
-        mock_post.assert_called_with(
-            "http://testserver/fake/payment/worldpayCallback", data=expect_return_form.cleaned_data
-        )
+        data = expect_return_form.cleaned_data
+
+    assert dict(parse_qsl(parsed_response.query)) == data
 
 
 def test_mock_worldpay_handles_failed_payment_request(client, mock_post):
@@ -49,13 +52,15 @@ def test_mock_worldpay_handles_failed_payment_request(client, mock_post):
     )
 
     response = client.post(reverse("worldpay"), data=FAILED_PAYMENT_REQUEST)
+    parsed_response = urlsplit(response.url)
 
-    mock_post.assert_called()
-    assert response.status_code == 200
+    assert response.status_code == 307
+    assert parsed_response.path == reverse("worldpayCallback")
 
     if expect_return_form.is_valid():
         data = expect_return_form.cleaned_data
-    mock_post.assert_called_with("http://testserver/fake/payment/worldpayCallback", data=data)
+
+    assert dict(parse_qsl(parsed_response.query, keep_blank_values=True)) == data
 
 
 def test_mock_worldpay_returns_400_invalid_request(client, mock_post):

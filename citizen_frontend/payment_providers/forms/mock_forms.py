@@ -1,6 +1,7 @@
 import json
 from copy import deepcopy
 
+from crispy_forms.helper import FormHelper
 from django import forms
 
 """
@@ -20,6 +21,15 @@ class MockWorldPayRequestForm(forms.Form):
     authValidTo = forms.CharField()
     acctId = forms.JSONField()
     instId = forms.CharField()
+
+    def __init__(self, *args, method=None, url=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_id = "test"
+        if method:
+            self.helper.form_method = method.lower()
+        if url:
+            self.helper.form_action = url
 
 
 class MockWorldPayResponseForm(forms.Form):

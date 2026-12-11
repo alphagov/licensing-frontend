@@ -2,7 +2,6 @@ from urllib.parse import urlencode
 
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
-from django.views.decorators.csrf import csrf_exempt
 
 from citizen_frontend.payment_providers.forms.access_paysuite import AccessPaysuiteRequestForm
 from citizen_frontend.payment_providers.mock_providers.access_paysuite.mock_responses import (
@@ -13,7 +12,6 @@ from citizen_frontend.payment_providers.mock_providers.access_paysuite.mock_resp
 )
 
 
-@csrf_exempt
 def handle_payment(request):
     call_back_url = "http://" + request.get_host() + reverse("accessPaysuiteCallback")
     request_form = AccessPaysuiteRequestForm(request.POST)
