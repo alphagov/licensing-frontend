@@ -51,4 +51,4 @@ def handle_payment(request):
             return JsonResponse(status=400, data="Invalid request", safe=False)
     except Exception as ex:
         logger.error(ex)
-        return JsonResponse(status=500, data="Hitting exception from button click!", safe=False)
+        return JsonResponse(status=500, data="An error occurred handling payment request", safe=False)
