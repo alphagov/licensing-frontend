@@ -2,7 +2,7 @@ from common.enums.payment_providers import PaymentProviders
 from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
-from common.models.licence_application import LicenceApplication
+from common.models.licence_application import LicenceApplication, Service
 from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
 
@@ -12,7 +12,7 @@ def create_payment(licence: Licence, customisation: Customisation, application: 
     payment_parameters = build_payment_parameters(
         application, authority_payment_account, customisation, licence, payment_account
     )
-    return Payment().create_new_payment(
+    return Payment().create_payment(
         application_ref=application.application_reference_number,
         amount=application.required_payment_amount,
         payment_account_id=application.authority,
@@ -26,15 +26,15 @@ def create_payment(licence: Licence, customisation: Customisation, application: 
 def get_payment_accounts(
     application: LicenceApplication, customisation: Customisation
 ) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
-    authority_payment_account = AuthorityPaymentAccount().get_authority_payment_account_by_authority(
-        application.authority
+    authority_payment_account: AuthorityPaymentAccount | None = (
+        AuthorityPaymentAccount().get_authority_payment_account_by_authority(application.authority)
     )
     if not authority_payment_account:
         raise Exception(f"No Authority Payment Account found for {application.authority}")
 
     payment_account_name = customisation.payment_account
     if not payment_account_name:
-        service = application.service
+        service: Service | None = application.service
         raise Exception(
             f"No Payment Account has been set for interaction "
             f"{service.licence_code}, "
@@ -63,7 +63,7 @@ def build_payment_parameters(
     if not provider_params:
         raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
 
-    service = application.service
+    service: Service | None = application.service
     description = (
         f"{licence.name} ({service.licence_code}-{service.interaction_id:02d}-{service.interaction_sub_id:02d})"
     )

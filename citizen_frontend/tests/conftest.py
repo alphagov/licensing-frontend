@@ -293,6 +293,14 @@ TEST_LICENCE = Licence(
     ],
 )
 
+TEST_PAYMENT_ACCOUNT = PaymentAccount(
+    name="Test Payment Account",
+    provider_specific_code_A="CODE_A",
+    provider_specific_code_B="CODE_B",
+    provider_specific_code_C="CODE_C",
+    provider_specific_code_D="CODE_D",
+    account_id=TEST_OBJECT_ID,
+)
 
 TEST_CUSTOMISATION_VARIABLE_FEE = Customisation(
     is_postal_allowed=False,
@@ -315,8 +323,9 @@ TEST_CUSTOMISATION_FIXED_FEE = Customisation(
     is_processing_days_working_days=True,
     has_tacit_consent=False,
     created_at=timezone.now(),
-    fixed_fee_amount=PaymentAmount(pence=500),
     is_fee_required=True,
+    fixed_fee_amount=PaymentAmount(pence=500),
+    payment_account=TEST_PAYMENT_ACCOUNT.name,
     legislation_name="test-legislation",
     introduction_text="test-introduction",
     declarations=["test-declaration1", "test-declaration2"],
@@ -465,17 +474,9 @@ TEST_PAYMENT = Payment(
     request_url="https://example.com",
 )
 
-TEST_PAYMENT_ACCOUNT = PaymentAccount(
-    name="Test Payment Account",
-    provider_specific_code_A="CODE_A",
-    provider_specific_code_B="CODE_B",
-    provider_specific_code_C="CODE_C",
-    provider_specific_code_D="CODE_D",
-    account_id=TEST_OBJECT_ID,
-)
 
-
-TEST_AUTHORITY_PAYMENT_ACCOUNT_WORLDPAY = AuthorityPaymentAccount(
+TEST_AUTHORITY_PAYMENT_ACCOUNT = AuthorityPaymentAccount(
+    authority_url_slug_id=TEST_AUTHORITY.url_slug,
     payment_provider=PaymentProviders.WORLDPAY.value,
     accounts=[TEST_PAYMENT_ACCOUNT],
 )
@@ -556,3 +557,8 @@ def mock_virus_scanner(mocker):
     mocker.patch.object(scanner, "connection", return_value=mock_connection)
     mocker.patch.object(scanner, "is_available", return_value=True)
     yield scanner
+
+
+@pytest.fixture
+def mock_get_authority_payment_account_by_authority(mocker):
+    yield mocker.patch.object(AuthorityPaymentAccount, "get_authority_payment_account_by_authority")

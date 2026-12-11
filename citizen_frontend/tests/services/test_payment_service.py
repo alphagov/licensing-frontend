@@ -1,9 +1,14 @@
 import pytest
 from common.enums.payment_providers import PaymentProviders
 from common.models.authority_payment_account import AuthorityPaymentAccount
-from conftest import TEST_PAYMENT_ACCOUNT
+from conftest import (
+    TEST_AUTHORITY_PAYMENT_ACCOUNT,
+    TEST_CUSTOMISATION_FIXED_FEE,
+    TEST_LICENCE_APPLICATION,
+    TEST_PAYMENT_ACCOUNT,
+)
 
-from citizen_frontend.services.payment_service import build_provider_params
+from citizen_frontend.services.payment_service import build_provider_params, get_payment_accounts
 
 
 @pytest.mark.parametrize(
@@ -49,3 +54,11 @@ def test_build_provider_params(payment_provider, expected_params):
         accounts=[TEST_PAYMENT_ACCOUNT],
     )
     assert build_provider_params(authority_payment_account, TEST_PAYMENT_ACCOUNT) == expected_params
+
+
+def test_get_payment_accounts_returns_matching_account(mock_get_authority_payment_account_by_authority):
+    mock_get_authority_payment_account_by_authority.return_value = TEST_AUTHORITY_PAYMENT_ACCOUNT
+    auth_pay_acc, pay_acc = get_payment_accounts(TEST_LICENCE_APPLICATION, TEST_CUSTOMISATION_FIXED_FEE)
+
+    assert auth_pay_acc == TEST_AUTHORITY_PAYMENT_ACCOUNT
+    assert pay_acc == TEST_PAYMENT_ACCOUNT
