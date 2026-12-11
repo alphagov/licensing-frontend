@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlencode
 
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
@@ -41,7 +42,9 @@ def handle_payment(request):
 
             if response_form.is_valid():
                 callback_url = reverse("worldpayCallback")
-                return HttpResponseRedirect(callback_url, status=307)
+                query_string = urlencode(response_form.cleaned_data)
+                url = f"{callback_url}?{query_string}"
+                return HttpResponseRedirect(url, status=307)
 
         else:
             logger.error(form_data.errors)
