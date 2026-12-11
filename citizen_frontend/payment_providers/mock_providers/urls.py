@@ -67,9 +67,5 @@ urlpatterns = [
     path("payment/civica-failure", mock_civica.handle_payment, name="civica_failure"),
     path("payment/civica-goback", mock_civica.handle_payment, name="civica_goback"),
     path("payment/civicaCallback", mock_civica.callback, name="civicaCallback"),
-    path(
-        "test-payment",
-        test_payment_render,
-        name="test_payment",
-    ),
+    path("test-payment", test_payment_render, name="test_payment"),
 ]
