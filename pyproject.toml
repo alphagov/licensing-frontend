@@ -13,6 +13,7 @@ dependencies = [
     "clamd>=1.0.2",
     "python-magic>=0.4.27",
     "govuk-bank-holidays>=0.19",
+    "requests-toolbelt>=1.0.0",
 ]
 
 [dependency-groups]
