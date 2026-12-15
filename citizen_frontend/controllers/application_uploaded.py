@@ -1,11 +1,8 @@
 import logging
 
-from common.models.authority import Authority
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
-from common.models.payment import Payment
-from common.models.shared_models import PaymentAmount
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
@@ -51,8 +48,17 @@ def application_uploaded(request):
                 + application.application_reference_number
             )
             payment = payment_service.create_payment(licence, customisation, application, callback_url)
-            page_context = licence_prepayment_page(licence, authority, customisation, payment)
-            return render(request, "citizen_frontend/licence_application_prepayment_page.html", page_context)
+            return render(
+                request,
+                "citizen_frontend/licence_application_prepayment_page.html",
+                context={
+                    "licence_name": licence.name,
+                    "authority": authority,
+                    "payment": payment,
+                    "published_customisation": customisation,
+                    "step": "3",
+                },
+            )
         else:
             page_context = mock_provide_fee_context()
             return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", page_context)
@@ -79,20 +85,10 @@ def get_details(application_ref):
     return application, licence, authority, interaction, customisation
 
 
-def licence_prepayment_page(licence: Licence, authority: Authority, customisation: Customisation, payment: Payment):
-    return {
-        "licence_name": licence.name,
-        "authority": authority,
-        "payment": payment,
-        "published_customisation": customisation,
-        "step": "3",
-    }
-
-
 def licence_submission_success_page(
     application: LicenceApplication, licence: Licence, authority, customisation: Customisation
 ):
-    has_supporting_documents = customisation.supporting_document_definitions
+    has_supporting_documents = True if customisation.supporting_document_definitions else False
     all_supporting_documents_required = (
         has_supporting_documents and customisation.all_supporting_documents_are_mandatory
     )
@@ -129,47 +125,3 @@ def get_department(customisation: Customisation):
 
 def mock_provide_fee_context():
     pass
-
-
-def mock_prepayment_context():
-    authority = Authority(name="Test Authority", full_name="Test Authority Full Name")
-    payment = Payment(amount=PaymentAmount(pence=500), payment_provider="WorldPay")
-    published_customisation = Customisation(is_fee_required=True)
-
-    return {
-        "licence_name": "Test Licence",
-        "authority": authority,
-        "payment": payment,
-        "published_customisation": published_customisation,
-        "step": "3",
-    }
-
-
-# def mock_no_fee_context_for_local_render():
-#     authority = Authority(name="Test Authority", full_name="Test Authority Full Name")
-#     customisation = Customisation(
-#         is_fee_required=False,
-#         number_of_days_to_process=3,
-#     )
-#     application = LicenceApplication(
-#         applicant_email="test@email.com",
-#         application_reference_number="TestApplicationRef",
-#         authority=authority.full_name,
-#         has_supporting_documents_online=True,
-#         expected_processing_date=now() + timedelta(days=7),
-#         has_tacit_consent=True,
-#     )
-#     licence = Licence(name="Test Licence")
-#     department = Department(
-#         authority_slug="test-authority",
-#         name="Test Department",
-#         helpline_phone_number="01234 567 890",
-#         helpline_email_address="department@email.com",
-#         address_line_1="A building",
-#         address_line_2="A street",
-#         address_line_3="A line three",
-#         address_line_4="London",
-#         postcode="A12 21A",
-#         notification_email_address="notify@email.com",
-#         default_privacy_notice_url="test-privacy-notice-url"
-#     )
