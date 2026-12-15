@@ -27,7 +27,7 @@ class APTOPdfProvider(PdfProvider):
     def __init__(self):
         self.status_check = AptoStatusCheck
         self.host = os.getenv("APTO_REQUEST_BASE_URL")
-        self.session = self.configure_apto_session()
+        self.session = self._configure_apto_session()
         self.boundary = "-----{}}AAA{{}-----"
 
     def request_pdf_form(
@@ -43,7 +43,7 @@ class APTOPdfProvider(PdfProvider):
             if not self.status_check.is_pdf_form_available_for_download():
                 raise PDFProviderUnavailableError("PDF Generation not available")
 
-            xml_bytes = self.create_xml_request(
+            xml_bytes = self._create_xml_request(
                 licence, authority, customisation, department, interaction, return_url
             ).encode("utf-8")
 
@@ -74,7 +74,7 @@ class APTOPdfProvider(PdfProvider):
 
     def flatten_pdf(self, application_bytes):
         try:
-            if not self.status_check.is_available_to_process_pdf_form():
+            if not self.status_check.is_available_to_flatten_pdf_forms():
                 logger.warning("APTO status is not available to process pdf.")
                 return None
 
@@ -93,7 +93,7 @@ class APTOPdfProvider(PdfProvider):
 
             response.raise_for_status()
 
-            return self.parse_flattened_pdf_response(response)
+            return self._parse_flattened_pdf_response(response)
         except HTTPError as e:
             if e.response.status_code == 400:
                 logger.warning("The request contained no PDF or the PDF did not contain an XFA form")
@@ -111,8 +111,7 @@ class APTOPdfProvider(PdfProvider):
             logger.warning("Failed to retrieve APTO status")
             return None
 
-    @staticmethod
-    def parse_flattened_pdf_response(response) -> tuple[BytesIO, dict] | None:
+    def _parse_flattened_pdf_response(self, response) -> tuple[BytesIO, dict] | None:
         try:
             logger.info("Parsing APTO response")
             response_parts = MultipartDecoder.from_response(response)
@@ -138,8 +137,7 @@ class APTOPdfProvider(PdfProvider):
             raise PDFFlattenError("APTO response does not contain expected body.")
         return BytesIO(flattened_pdf_data), json_response
 
-    @staticmethod
-    def configure_apto_session():
+    def _configure_apto_session(self):
         logger.info("Configuring request session for APTO request")
         session = requests.Session()
 
@@ -156,8 +154,8 @@ class APTOPdfProvider(PdfProvider):
         session.mount("https://", adapter)
         return session
 
-    @staticmethod
-    def create_xml_request(
+    def _create_xml_request(
+        self,
         licence: Licence,
         authority: Authority,
         customisation: Customisation,

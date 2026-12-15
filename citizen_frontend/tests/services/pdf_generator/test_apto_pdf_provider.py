@@ -28,7 +28,7 @@ from citizen_frontend.services.pdf_generation.apto_pdf_provider import APTOPdfPr
 def apto_pdf_provider(mocker):
     pdf_provider = APTOPdfProvider()
     mocker.patch.object(pdf_provider.status_check, "is_pdf_form_available_for_download", return_value=True)
-    mocker.patch.object(pdf_provider.status_check, "is_available_to_process_pdf_form", return_value=True)
+    mocker.patch.object(pdf_provider.status_check, "is_available_to_flatten_pdf_forms", return_value=True)
     yield pdf_provider
 
 
@@ -90,7 +90,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
     mock_post.return_value.status_code = 200
     mock_post.return_value.content = buffer
 
-    expected_xml_request_body = apto_pdf_provider.create_xml_request(
+    expected_xml_request_body = apto_pdf_provider._create_xml_request(
         authority=TEST_AUTHORITY,
         licence=TEST_LICENCE,
         customisation=TEST_CUSTOMISATION_FIXED_FEE,
@@ -131,7 +131,7 @@ def test_request_pdf_form_happy_path(apto_pdf_provider, mocker):
 
 def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
-    mock_parse = mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response")
+    mock_parse = mocker.patch.object(apto_pdf_provider, "_parse_flattened_pdf_response")
 
     apto_pdf_provider.flatten_pdf(create_test_file())
 
@@ -152,7 +152,7 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
 
 def test_flatten_pdf_returns_none_apto_not_available(apto_pdf_provider, mocker):
     mock_post = mocker.patch.object(apto_pdf_provider.session, "post")
-    mocker.patch.object(apto_pdf_provider.status_check, "is_available_to_process_pdf_form", return_value=False)
+    mocker.patch.object(apto_pdf_provider.status_check, "is_available_to_flatten_pdf_forms", return_value=False)
 
     apto_pdf_provider.flatten_pdf(create_test_file())
 
@@ -169,7 +169,7 @@ def test_flatten_pdf_returns_none_on_http_error(apto_pdf_provider, mocker):
 
 def test_flatten_pdf_returns_none_parse_flatten_pdf_response_error(apto_pdf_provider, mocker):
     mocker.patch.object(apto_pdf_provider.session, "post")
-    mocker.patch.object(apto_pdf_provider, "parse_flattened_pdf_response", side_effect=PDFFlattenError)
+    mocker.patch.object(apto_pdf_provider, "_parse_flattened_pdf_response", side_effect=PDFFlattenError)
 
     actual = apto_pdf_provider.flatten_pdf(create_test_file())
 
@@ -178,7 +178,7 @@ def test_flatten_pdf_returns_none_parse_flatten_pdf_response_error(apto_pdf_prov
 
 def test_parse_flattened_pdf_response_reads_parts(apto_pdf_provider, mocker):
     mock_response = create_mock_multipart_response()
-    actual = apto_pdf_provider.parse_flattened_pdf_response(mock_response)
+    actual = apto_pdf_provider._parse_flattened_pdf_response(mock_response)
 
     with open("citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.json", "rb") as json_bytes:
         json_response = json.loads(json_bytes.read())
@@ -190,7 +190,7 @@ def test_parse_flattened_pdf_response_throws_error_part_missing(apto_pdf_provide
     mock_missing_part_response = create_mock_multipart_missing_data_response()
 
     with pytest.raises(PDFFlattenError) as e:
-        apto_pdf_provider.parse_flattened_pdf_response(mock_missing_part_response)
+        apto_pdf_provider._parse_flattened_pdf_response(mock_missing_part_response)
     assert e.value.args[0] == "APTO response does not contain expected body."
 
 
@@ -198,7 +198,7 @@ def test_parse_flattened_pdf_response_throws_error_on_exception(apto_pdf_provide
     mocker.patch("requests_toolbelt.MultipartDecoder.from_response", side_effect=ImproperBodyPartContentException)
 
     with pytest.raises(PDFFlattenError) as e:
-        apto_pdf_provider.parse_flattened_pdf_response(create_mock_multipart_response())
+        apto_pdf_provider._parse_flattened_pdf_response(create_mock_multipart_response())
     assert e.value.args[0] == "Failed to parse APTO response."
 
 
@@ -216,7 +216,7 @@ def test_apto_pdf_provider_throws_error_apto_not_available(apto_pdf_provider):
 
 
 def test_apto_pdf_provider_uses_correct_session(apto_pdf_provider):
-    session = apto_pdf_provider.configure_apto_session()
+    session = apto_pdf_provider._configure_apto_session()
     adapter = session.get_adapter("https://example.com")
 
     assert adapter._pool_connections == 1
@@ -241,7 +241,7 @@ def test_request_pdf_form_throws_error_on_non_200_response_from_apto_request(apt
 def test_xml_request_should_contain_calculation_instructions_and_no_payment_element_for_a_licence_with_variable_fee(
     apto_pdf_provider,
 ):
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
         customisation=TEST_CUSTOMISATION_VARIABLE_FEE,
@@ -260,7 +260,7 @@ def test_xml_request_should_contain_calculation_instructions_and_no_payment_elem
 
 
 def test_xml_request_should_contain_not_return_url_section_if_no_return_url_has_been_provided(apto_pdf_provider):
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
         customisation=TEST_CUSTOMISATION_VARIABLE_FEE,
@@ -275,7 +275,7 @@ def test_xml_request_should_contain_not_return_url_section_if_no_return_url_has_
 
 
 def test_xml_request_should_not_contain_logo_section_if_no_logo_has_been_provided(apto_pdf_provider):
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
         customisation=TEST_CUSTOMISATION_VARIABLE_FEE,
@@ -290,7 +290,7 @@ def test_xml_request_should_not_contain_logo_section_if_no_logo_has_been_provide
 
 
 def test_xml_request_should_contain_fixed_fee_section_with_0_as_amount_for_free_licence(apto_pdf_provider):
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
         customisation=TEST_CUSTOMISATION_NO_FEE,
@@ -308,7 +308,7 @@ def test_xml_request_should_not_contain_declaration_section_if_customisation_had
     customisation_with_no_declarations = deepcopy(TEST_CUSTOMISATION_FIXED_FEE)
     customisation_with_no_declarations.declarations = []
 
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
         customisation=customisation_with_no_declarations,
@@ -327,7 +327,7 @@ def test_apto_pdf_provider_creates_apto_request_xml_with_correct_structure(apto_
     authority_with_image = deepcopy(TEST_AUTHORITY)
     authority_with_image.encoded_image = "this is an encoded image"
 
-    xml_request = apto_pdf_provider.create_xml_request(
+    xml_request = apto_pdf_provider._create_xml_request(
         licence=TEST_LICENCE,
         authority=authority_with_image,
         customisation=TEST_CUSTOMISATION_FIXED_FEE,
