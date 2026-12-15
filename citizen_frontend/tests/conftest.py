@@ -542,6 +542,11 @@ def mock_get_details(mocker):
 
 
 @pytest.fixture
+def mock_payment_service(mocker):
+    yield mocker.patch("citizen_frontend.controllers.application_uploaded.payment_service")
+
+
+@pytest.fixture
 def session_client(client, settings):
     settings.SESSION_ENGINE = "django.contrib.sessions.backends.cache"
     session = client.session

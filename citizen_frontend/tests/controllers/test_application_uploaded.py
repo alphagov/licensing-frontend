@@ -9,6 +9,7 @@ from conftest import (
     TEST_INTERACTION,
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
+    TEST_PAYMENT,
 )
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
@@ -83,7 +84,7 @@ def test_application_uploaded_returns_provide_fee_page_when_payment_required_but
 
 
 def test_application_uploaded_returns_prepayment_page_when_required_payment_amount_provided(
-    session_client, mock_get_details
+    session_client, mock_get_details, mock_payment_service
 ):
     mock_get_details.return_value = (
         TEST_LICENCE_APPLICATION,
@@ -92,6 +93,7 @@ def test_application_uploaded_returns_prepayment_page_when_required_payment_amou
         TEST_INTERACTION,
         TEST_CUSTOMISATION_FIXED_FEE,
     )
+    mock_payment_service.create_payment.return_value = TEST_PAYMENT
 
     response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
