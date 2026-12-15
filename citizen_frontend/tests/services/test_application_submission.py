@@ -6,6 +6,7 @@ from common.models.licence_application import SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from common.services.virus_scanner import ScanResult
 from conftest import (
+    MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_NO_FEE,
     TEST_LICENCE,
@@ -21,8 +22,6 @@ from citizen_frontend.exceptions import (
     LicenceSubmissionError,
 )
 from citizen_frontend.services.application_submission import Application, ApplicationSubmission
-
-MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 
 @pytest.fixture
