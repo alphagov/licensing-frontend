@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 import pytest
 from common.enums.payment_providers import PaymentProviders
 from common.models.authority_payment_account import AuthorityPaymentAccount
@@ -73,3 +75,19 @@ def test_get_payment_accounts_raises_exception_when_no_authority_payment_account
         get_payment_accounts(TEST_LICENCE_APPLICATION, TEST_CUSTOMISATION_FIXED_FEE)
 
     assert e.value.args[0] == f"No Authority Payment Account found for {TEST_LICENCE_APPLICATION.authority}"
+
+
+@pytest.mark.parametrize("accounts", [None, []], ids=["none", "empty_list"])
+def test_get_payment_accounts_raises_exception_when_no_payment_account_found(
+    mock_get_authority_payment_account_by_authority, accounts
+):
+    auth_pay_acc = deepcopy(TEST_AUTHORITY_PAYMENT_ACCOUNT)
+    auth_pay_acc.accounts = accounts
+    mock_get_authority_payment_account_by_authority.return_value = auth_pay_acc
+    with pytest.raises(ObjectDoesNotExist) as e:
+        get_payment_accounts(TEST_LICENCE_APPLICATION, TEST_CUSTOMISATION_FIXED_FEE)
+
+    assert e.value.args[0] == (
+        f"No Payment Account named {TEST_CUSTOMISATION_FIXED_FEE.payment_account} "
+        f"for authority: {TEST_LICENCE_APPLICATION.authority}"
+    )

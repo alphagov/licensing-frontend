@@ -36,7 +36,7 @@ def get_payment_accounts(
     payment_account_name = customisation.payment_account
     if not payment_account_name:
         service: Service | None = application.service
-        raise Exception(
+        raise ObjectDoesNotExist(
             f"No Payment Account has been set for interaction "
             f"{service.licence_code}, "
             f"{service.interaction_id}, "
@@ -48,7 +48,9 @@ def get_payment_accounts(
         None,
     )
     if not payment_account:
-        raise Exception(f"No Payment Account named {payment_account_name} for authority: {application.authority}")
+        raise ObjectDoesNotExist(
+            f"No Payment Account named {payment_account_name} for authority: {application.authority}"
+        )
 
     return authority_payment_account, payment_account
 
