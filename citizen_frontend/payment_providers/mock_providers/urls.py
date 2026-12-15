@@ -5,11 +5,11 @@ from django.shortcuts import render
 from django.urls import path
 from django.views.decorators.csrf import ensure_csrf_cookie
 
-from citizen_frontend.payment_providers.forms.mock_forms import MockWorldPayRequestForm
 from citizen_frontend.payment_providers.mock_providers import mock_worldpay, mock_worldpay_callback
 from citizen_frontend.payment_providers.mock_providers.access_paysuite import mock_access_paysuite
 from citizen_frontend.payment_providers.mock_providers.civica import mock_civica
 from citizen_frontend.payment_providers.mock_providers.northgate import mock_northgate
+from citizen_frontend.payment_providers.worldpay.forms.worldpay_request import WorldPayRequestForm
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ def test_payment_render(request):
             "instId": "id",
         }
 
-        form = MockWorldPayRequestForm(payment, method="POST", url="http://localhost:8000/fake/payment/worldpay")
+        form = WorldPayRequestForm(payment, method="POST", url="http://localhost:8000/fake/payment/worldpay")
         return render(
             request, "citizen_frontend/generic_payment.html", {"form": form, "action": form.helper.form_action}
         )

@@ -3,9 +3,6 @@ from urllib.parse import urlencode
 import pytest
 from django.urls import reverse
 
-from citizen_frontend.payment_providers.forms.mock_forms import (
-    NorthgateResponseForm,
-)
 from citizen_frontend.payment_providers.mock_providers.northgate.mock_northgate import build_response
 from citizen_frontend.payment_providers.mock_providers.northgate.mock_requests import (
     MOCK_REQUEST_NORTHGATE,
@@ -16,6 +13,9 @@ from citizen_frontend.payment_providers.mock_providers.northgate.mock_responses 
     MOCK_NORTHGATE_FAILURE_RESPONSE,
     MOCK_SUCCESS_RESPONSE_NORTHGATE,
     build_northgate_response_with_hash,
+)
+from citizen_frontend.payment_providers.northgate.forms.northgate_response import (
+    NorthgateResponseForm,
 )
 
 

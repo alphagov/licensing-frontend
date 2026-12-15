@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
 
-from citizen_frontend.payment_providers.forms.access_paysuite import AccessPaysuiteRequestForm
+from citizen_frontend.payment_providers.access_paysuite.forms.access_paysuite_request import AccessPaysuiteRequestForm
 from citizen_frontend.payment_providers.mock_providers.access_paysuite.mock_responses import (
     card_declined_response,
     known_failure_response,
