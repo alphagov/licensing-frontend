@@ -1,21 +1,31 @@
 import pytest
 from conftest import (
     TEST_AUTHORITY,
+    TEST_AUTHORITY_PAYMENT_ACCOUNT,
     TEST_CUSTOMISATION_FIXED_FEE,
     TEST_INTERACTION,
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
+    TEST_PAYMENT,
 )
+from django.urls import reverse
 
 
 @pytest.fixture(autouse=True)
-def setup_prepayment_page(session_client, mock_get_details_return_values):
-    pass
+def setup_prepayment_page(
+    session_client,
+    mock_get_details_return_values,
+    mock_get_authority_payment_account_by_authority,
+    mock_payment_service,
+    mocker,
+):
+    mock_payment_service.create_payment.return_value = TEST_PAYMENT
+    mock_get_authority_payment_account_by_authority.return_value = TEST_AUTHORITY_PAYMENT_ACCOUNT
 
 
 @pytest.fixture
-def test_licence_application_prepayment_page_url(live_server):
-    return f"{live_server}/apply-for-a-licence/uploaded?id=ApplicationRef1"
+def test_licence_application_prepayment_page_url():
+    return reverse("application_uploaded", query={"id": "ApplicationRef1"})
 
 
 @pytest.fixture

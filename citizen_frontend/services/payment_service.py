@@ -13,7 +13,7 @@ def create_payment(licence: Licence, customisation: Customisation, application: 
     payment_parameters = build_payment_parameters(
         application, authority_payment_account, customisation, licence, payment_account
     )
-    return Payment().create_payment(
+    return Payment.create_payment(
         application_ref=application.application_reference_number,
         amount=application.required_payment_amount,
         payment_account_id=application.authority,
@@ -28,7 +28,7 @@ def get_payment_accounts(
     application: LicenceApplication, customisation: Customisation
 ) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
     authority_payment_account: AuthorityPaymentAccount | None = (
-        AuthorityPaymentAccount().get_authority_payment_account_by_authority(application.authority)
+        AuthorityPaymentAccount.get_authority_payment_account_by_authority(application.authority)
     )
     if not authority_payment_account:
         raise ObjectDoesNotExist(f"No Authority Payment Account found for {application.authority}")
