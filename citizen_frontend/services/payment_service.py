@@ -7,72 +7,74 @@ from common.models.shared_models import PaymentAccount
 from django.core.exceptions import ObjectDoesNotExist
 
 
-def create_payment(licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url):
-    authority_payment_account, payment_account = get_payment_accounts(application, customisation)
-    payment_parameters = build_payment_parameters(
-        application, authority_payment_account, customisation, licence, payment_account
-    )
-    return Payment.create_payment(
-        application_ref=application.application_reference_number,
-        amount=application.required_payment_amount,
-        payment_account_id=application.authority,
-        payment_provider=authority_payment_account.payment_provider.title(),
-        payment_params=payment_parameters,
-        callback_url=callback_url,
-        send_test_payment=bool(authority_payment_account.send_test_payment),
-    )
+class PaymentService:
+    def create_payment(
+        self, licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url
+    ):
+        authority_payment_account, payment_account = self.get_payment_accounts(application, customisation)
+        payment_parameters = self.build_payment_parameters(
+            application, authority_payment_account, customisation, licence, payment_account
+        )
+        return Payment.create_payment(
+            application_ref=application.application_reference_number,
+            amount=application.required_payment_amount,
+            payment_account_id=application.authority,
+            payment_provider=authority_payment_account.payment_provider.title(),
+            payment_params=payment_parameters,
+            callback_url=callback_url,
+            send_test_payment=bool(authority_payment_account.send_test_payment),
+        )
 
+    def get_payment_accounts(
+        self, application: LicenceApplication, customisation: Customisation
+    ) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
+        authority_payment_account: AuthorityPaymentAccount | None = (
+            AuthorityPaymentAccount.get_authority_payment_account_by_authority(application.authority)
+        )
+        if not authority_payment_account:
+            raise ObjectDoesNotExist(f"No Authority Payment Account found for {application.authority}")
 
-def get_payment_accounts(
-    application: LicenceApplication, customisation: Customisation
-) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
-    authority_payment_account: AuthorityPaymentAccount | None = (
-        AuthorityPaymentAccount.get_authority_payment_account_by_authority(application.authority)
-    )
-    if not authority_payment_account:
-        raise ObjectDoesNotExist(f"No Authority Payment Account found for {application.authority}")
+        payment_account_name = customisation.payment_account
+        if not payment_account_name:
+            service: Service | None = application.service
+            raise ObjectDoesNotExist(
+                f"No Payment Account has been set for interaction "
+                f"{service.licence_code}, "
+                f"{service.interaction_id}, "
+                f"{service.interaction_sub_id}"
+            )
 
-    payment_account_name = customisation.payment_account
-    if not payment_account_name:
+        payment_account: PaymentAccount | None = next(
+            (account for account in (authority_payment_account.accounts or []) if account.name == payment_account_name),
+            None,
+        )
+        if not payment_account:
+            raise ObjectDoesNotExist(
+                f"No Payment Account named {payment_account_name} for authority: {application.authority}"
+            )
+
+        return authority_payment_account, payment_account
+
+    def build_payment_parameters(
+        self,
+        application: LicenceApplication,
+        authority_payment_account,
+        customisation: Customisation,
+        licence: Licence,
+        payment_account,
+    ) -> dict:
+        provider_params = authority_payment_account.build_provider_params(authority_payment_account, payment_account)
+        if not provider_params:
+            raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
+
         service: Service | None = application.service
-        raise ObjectDoesNotExist(
-            f"No Payment Account has been set for interaction "
-            f"{service.licence_code}, "
-            f"{service.interaction_id}, "
-            f"{service.interaction_sub_id}"
+        description = (
+            f"{licence.name} ({service.licence_code}-{service.interaction_id:02d}-{service.interaction_sub_id:02d})"
         )
 
-    payment_account: PaymentAccount | None = next(
-        (account for account in (authority_payment_account.accounts or []) if account.name == payment_account_name),
-        None,
-    )
-    if not payment_account:
-        raise ObjectDoesNotExist(
-            f"No Payment Account named {payment_account_name} for authority: {application.authority}"
-        )
-
-    return authority_payment_account, payment_account
-
-
-def build_payment_parameters(
-    application: LicenceApplication,
-    authority_payment_account,
-    customisation: Customisation,
-    licence: Licence,
-    payment_account,
-) -> dict:
-    provider_params = authority_payment_account.build_provider_params(authority_payment_account, payment_account)
-    if not provider_params:
-        raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
-
-    service: Service | None = application.service
-    description = (
-        f"{licence.name} ({service.licence_code}-{service.interaction_id:02d}-{service.interaction_sub_id:02d})"
-    )
-
-    base_params = {
-        "description": description,
-        "purchaseCode": customisation.purchase_code or "",
-        "paymentAccountName": payment_account.name,
-    }
-    return base_params | provider_params
+        base_params = {
+            "description": description,
+            "purchaseCode": customisation.purchase_code or "",
+            "paymentAccountName": payment_account.name,
+        }
+        return base_params | provider_params

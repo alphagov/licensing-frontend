@@ -10,9 +10,9 @@ from django.views.decorators.cache import never_cache
 
 import citizen_frontend.repository.interaction_customisation_repository as interaction_customisation_repository
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
-import citizen_frontend.services.payment_service as payment_service
 from citizen_frontend.repository.department_repository import DepartmentRepository
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
+from citizen_frontend.services.payment_service import PaymentService
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -47,7 +47,7 @@ def application_uploaded(request):
                 + "?id="
                 + application.application_reference_number
             )
-            payment = payment_service.create_payment(licence, customisation, application, callback_url)
+            payment = PaymentService().create_payment(licence, customisation, application, callback_url)
             return render(
                 request,
                 "citizen_frontend/licence_application_prepayment_page.html",
