@@ -31,8 +31,6 @@ def ministack_s3():
         for object in content:
             s3.delete_object(Bucket="test-bucket", Key=object["Key"])
 
-    s3.delete_bucket(Bucket="test-bucket")
-
 
 def test_page_has_correct_headings(page: Page):
     page.goto(f"{BASE_URL}{TEST_TEMP_EVENT_APPLY_FORM_URL}")

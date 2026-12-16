@@ -29,6 +29,10 @@ class PDFProviderUnavailableError(Exception):
         self.id = uuid.uuid4()
 
 
+class PDFFlattenError(Exception):
+    pass
+
+
 class FormNotFoundException(Exception):
     pass
 

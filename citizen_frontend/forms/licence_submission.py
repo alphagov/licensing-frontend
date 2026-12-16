@@ -165,13 +165,16 @@ class ApplicationSubmissionForm(forms.Form):
 
             if self.data.get("will_submit_by_post") not in ["off", "false", "False"]:
                 for index, _document in enumerate(mandatory_supporting_documents):
-                    del self._errors[f"supporting_document_{index}"]
+                    self._errors.pop(f"supporting_document_{index}", None)
                     logger.info("Mandatory documents are being posted")
 
         self.validate_maximum_upload_size(cleaned_data)
 
     def validate_maximum_upload_size(self, cleaned_data, max_size_mb=70):
-        uploaded_documents_size_bytes = [cleaned_data.get("application_upload").size]
+        application_document = cleaned_data.get("application_upload")
+        uploaded_documents_size_bytes = []
+        if application_document:
+            uploaded_documents_size_bytes.append(application_document.size)
 
         for index, _document in enumerate(self.customisation.supporting_document_definitions):
             supporting_document = cleaned_data.get(f"supporting_document_{index}")
