@@ -5,10 +5,6 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
-from citizen_frontend.payment_providers.forms.mock_forms import (
-    NorthgateRequestForm,
-    NorthgateResponseForm,
-)
 from citizen_frontend.payment_providers.mock_providers.northgate.mock_responses import (
     MOCK_NORTHGATE_CANCEL_RESPONSE,
     MOCK_NORTHGATE_ERROR_RESPONSE,
@@ -16,6 +12,8 @@ from citizen_frontend.payment_providers.mock_providers.northgate.mock_responses 
     MOCK_SUCCESS_RESPONSE_NORTHGATE,
     build_northgate_response_with_hash,
 )
+from citizen_frontend.payment_providers.northgate.forms.northgate_request import NorthgateRequestForm
+from citizen_frontend.payment_providers.northgate.forms.northgate_response import NorthgateResponseForm
 
 
 @csrf_exempt

@@ -1,0 +1,18 @@
+{% load crispy_forms_tags crispy_forms_gds %}
+<p class="govuk-body">Please wait while we redirect you to the payment system.</p>
+
+{% crispy form %}
+<p class="govuk-body">If you are not redirected automatically in 10 seconds, click
+    <input id="btn-continue" value="continue" type=submit form="{{ form.helper.form_id }}" class="govuk-button">
+</p>
+
+<html lang="en">
+    <body>
+        <script>
+            const form = document.getElementById("{{ form.helper.form_id }}");
+            if (form) {
+                form.requestSubmit()
+            }
+        </script>
+    </body>
+</html>
