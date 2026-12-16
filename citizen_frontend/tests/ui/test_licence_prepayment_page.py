@@ -1,12 +1,10 @@
 import pytest
 from conftest import (
     TEST_AUTHORITY,
-    TEST_AUTHORITY_PAYMENT_ACCOUNT,
     TEST_CUSTOMISATION_FIXED_FEE,
     TEST_INTERACTION,
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
-    TEST_PAYMENT,
 )
 from django.urls import reverse
 
@@ -16,11 +14,9 @@ def setup_prepayment_page(
     session_client,
     mock_get_details_return_values,
     mock_get_authority_payment_account_by_authority,
-    mock_payment_service,
-    mocker,
+    mock_create_payment,
 ):
-    mock_payment_service.create_payment.return_value = TEST_PAYMENT
-    mock_get_authority_payment_account_by_authority.return_value = TEST_AUTHORITY_PAYMENT_ACCOUNT
+    pass
 
 
 @pytest.fixture

@@ -63,7 +63,7 @@ class PaymentService:
         licence: Licence,
         payment_account,
     ) -> dict:
-        provider_params = authority_payment_account.build_provider_params(authority_payment_account, payment_account)
+        provider_params = authority_payment_account.build_provider_params(payment_account)
         if not provider_params:
             raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
 

@@ -1,5 +1,6 @@
 import logging
 
+from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
@@ -10,7 +11,6 @@ from django.views.decorators.cache import never_cache
 
 import citizen_frontend.repository.interaction_customisation_repository as interaction_customisation_repository
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
-from citizen_frontend.repository.department_repository import DepartmentRepository
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.payment_service import PaymentService
 
@@ -118,9 +118,7 @@ def licence_submission_success_page(
 
 
 def get_department(customisation: Customisation):
-    department_repo = DepartmentRepository()
-    department = department_repo.get_department_by_id(customisation.department)
-    return department
+    return Department.get_department_by_id(customisation.department)
 
 
 def mock_provide_fee_context():

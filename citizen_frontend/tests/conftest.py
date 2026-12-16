@@ -543,8 +543,10 @@ def mock_get_details(mocker):
 
 
 @pytest.fixture
-def mock_payment_service(mocker):
-    yield mocker.patch("citizen_frontend.controllers.application_uploaded.payment_service")
+def mock_create_payment(mocker):
+    yield mocker.patch(
+        "citizen_frontend.controllers.application_uploaded.PaymentService.create_payment", return_value=TEST_PAYMENT
+    )
 
 
 @pytest.fixture
