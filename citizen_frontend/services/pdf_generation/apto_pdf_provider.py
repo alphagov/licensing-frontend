@@ -127,7 +127,6 @@ class APTOPdfProvider(PdfProvider):
                     flattened_pdf_data = base64.b64decode(part.content) if encoding == b"base64" else part.content
                 if content_type == b"application/json":
                     json_response = json.loads(part.content)
-            #       fee = json_response["CommonSections"]["PaymentDetails"]["Payment"]
 
         except Exception as e:
             logger.error(e)

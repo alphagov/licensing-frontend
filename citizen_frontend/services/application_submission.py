@@ -71,7 +71,7 @@ class ApplicationSubmission:
             #  A call is being made in the scheduled jobs to this anyway...
 
             # TODO retry logic for calling apto to flatten pdf
-
+            apto_response = None
             if self.application.customisation.is_variable_fee:
                 application_file = self.application.files["application_upload"]
                 scan_result = self.virus_scanner.scan_file(application_file.file)
@@ -79,18 +79,28 @@ class ApplicationSubmission:
                 if scan_result != ScanResult.CLEAN:
                     raise LicenceSubmissionError("Virus scanning failed")
 
-                flattened_pdf, json_representation = self.pdf_generator.request_flatten_pdf(
+                apto_response = self.pdf_generator.request_flatten_pdf(
                     pdf_bytes=self.application.files["application_upload"]
                 )
 
-                application_document = self._upload_application_form(
-                    application_file=SimpleUploadedFile(
-                        name=application_file.name,
-                        content=flattened_pdf,
-                        content_type=application_file.content_type,
-                    ),
-                    scan_result=scan_result,
-                )
+                if apto_response:
+                    # TODO if we get a response from apto should we scan before upload,
+                    #  this file won't have been scanned only the one we sent to apto
+                    application_document = self._upload_application_form(
+                        application_file=SimpleUploadedFile(
+                            name=application_file.name,
+                            content=apto_response[0],
+                            content_type=application_file.content_type,
+                        ),
+                        scan_result=scan_result,
+                    )
+                else:
+                    # TODO in this case we will have already scanned the file
+                    application_document = self._upload_application_form(
+                        application_file=self.application.files["application_upload"],
+                        scan_result=scan_result,
+                    )
+
             else:
                 application_document = self._upload_application_form(
                     application_file=self.application.files["application_upload"]
@@ -209,3 +219,17 @@ class ApplicationSubmission:
 
     def _set_holidays(self):
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
+
+    def _get_customisation_fee_pence(self, apto_response: dict | None = None) -> int | None:
+        if apto_response and self.application.customisation.is_variable_fee:
+            return apto_response["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+
+        has_fixed_fee_amount = (
+            self.application.customisation.fixed_fee_amount
+            and self.application.customisation.fixed_fee_amount.pence > 0
+        )
+
+        if has_fixed_fee_amount:
+            return self.application.customisation.fixed_fee_amount.pence
+
+        return 0

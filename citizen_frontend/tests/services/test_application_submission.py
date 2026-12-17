@@ -8,6 +8,7 @@ from common.services.virus_scanner import ScanResult
 from conftest import (
     MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
+    TEST_CUSTOMISATION_FIXED_FEE,
     TEST_CUSTOMISATION_NO_FEE,
     TEST_CUSTOMISATION_VARIABLE_FEE,
     TEST_LICENCE,
@@ -118,6 +119,43 @@ def test_normal_journey_followed_if_apto_return_none():
 
 def test_fee_is_extracted_and_written_to_db_in_case_of_apto_response():
     pass
+
+
+def test_get_application_fee_pence_free_customisation_returns_0(simple_application_submission):
+    assert simple_application_submission._get_customisation_fee_pence() == 0
+
+
+def test_get_customisation_fee_pence_fixed_fee_customisation_returns_fixed_fee_amount_pence(
+    simple_application_submission,
+):
+    simple_application_submission.application.customisation = TEST_CUSTOMISATION_FIXED_FEE
+    assert (
+        simple_application_submission._get_customisation_fee_pence()
+        == simple_application_submission.application.customisation.fixed_fee_amount.pence
+    )
+
+
+def test_get_customisation_fee_pence_variable_fee_customisation_returns_extract_fee_amount_apto_response_present(
+    variable_customisation_application_submission,
+):
+    pdf, json = variable_customisation_application_submission.pdf_generator.request_flatten_pdf(
+        create_test_upload_file()
+    )
+    assert (
+        variable_customisation_application_submission._get_customisation_fee_pence(json)
+        == json["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+    )
+
+
+def test_get_customisation_fee_pence_variable_fee_customisation_returns_0_no_apto_response(
+    variable_customisation_application_submission, mocker
+):
+    mock_apto_response = mocker.patch.object(
+        variable_customisation_application_submission.pdf_generator, "request_flatten_pdf"
+    )
+    mock_apto_response.return_value = None
+
+    assert variable_customisation_application_submission._get_customisation_fee_pence() == 0
 
 
 def test_application_submission_uploads_submitted_documents_to_s3(
