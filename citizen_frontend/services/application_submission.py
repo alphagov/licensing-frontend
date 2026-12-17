@@ -70,11 +70,9 @@ class ApplicationSubmission:
             # TODO do we just attempt to flatten on every submission?
             #  A call is being made in the scheduled jobs to this anyway...
 
-            if not self.application.customisation.is_variable_fee:
-                application_document = self._upload_application_form(
-                    application_file=self.application.files["application_upload"]
-                )
-            else:
+            # TODO retry logic for calling apto to flatten pdf
+
+            if self.application.customisation.is_variable_fee:
                 application_file = self.application.files["application_upload"]
                 scan_result = self.virus_scanner.scan_file(application_file.file)
 
@@ -92,6 +90,10 @@ class ApplicationSubmission:
                         content_type=application_file.content_type,
                     ),
                     scan_result=scan_result,
+                )
+            else:
+                application_document = self._upload_application_form(
+                    application_file=self.application.files["application_upload"]
                 )
 
             supporting_documents = self._upload_supporting_documents()

@@ -71,6 +71,7 @@ def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_servi
 def variable_customisation_application_submission(mock_application, mock_uuid, mock_s3, mock_virus_scanner, mocker):
     variable_customisation_application = deepcopy(mock_application)
     variable_customisation_application.customisation = TEST_CUSTOMISATION_VARIABLE_FEE
+    variable_customisation_application.files.pop("supporting_document_0")
 
     service = ApplicationSubmission(variable_customisation_application)
 
