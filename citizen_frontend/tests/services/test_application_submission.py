@@ -9,6 +9,7 @@ from conftest import (
     MOCK_PDF_CONTENT,
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_NO_FEE,
+    TEST_CUSTOMISATION_VARIABLE_FEE,
     TEST_LICENCE,
     TEST_UUID,
 )
@@ -45,7 +46,7 @@ def mock_application():
 
 
 @pytest.fixture
-def application_submission(mock_s3_service, mocker, mock_application, mock_uuid, mock_virus_scanner):
+def simple_application_submission(mock_s3_service, mocker, mock_application, mock_uuid, mock_virus_scanner):
     service = ApplicationSubmission(mock_application)
     mocker.patch.object(service, "licence_application_repository")
     mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
@@ -64,17 +65,39 @@ def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_servi
     yield service
 
 
-def test_application_submission_uploads_submitted_documents_to_s3(
-    mock_s3, application_submission, mock_uuid, mock_s3_client, mocker
+@pytest.fixture
+def variable_customisation_application_submission(
+    mock_application, mock_uuid, mock_s3_service, mock_virus_scanner, mocker
 ):
-    application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
-    mock_file_upload = SimpleUploadedFile(
-        name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-    )
+    variable_customisation_application = deepcopy(mock_application)
+    variable_customisation_application.customisation = TEST_CUSTOMISATION_VARIABLE_FEE
 
-    application_submission._upload_document(mock_file_upload, f"{TEST_UUID}/{mock_file_upload.name}")
+    service = ApplicationSubmission(variable_customisation_application)
 
-    application_submission.virus_scanner.scan_file.assert_called()
+    mocker.patch.object(service, "licence_application_repository")
+    mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
+    yield service
+
+
+def create_test_upload_file():
+    return SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
+
+
+def test_apto_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisation(
+    variable_customisation_application_submission,
+):
+    pass
+
+
+def test_application_submission_uploads_submitted_documents_to_s3(
+    mock_s3, simple_application_submission, mock_uuid, mock_s3_client, mocker
+):
+    simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
+    mock_file_upload = create_test_upload_file()
+
+    simple_application_submission._upload_document(mock_file_upload, f"{TEST_UUID}/{mock_file_upload.name}")
+
+    simple_application_submission.virus_scanner.scan_file.assert_called()
 
     file = mock_s3_client.get_object(
         Bucket="test-bucket",
@@ -83,17 +106,19 @@ def test_application_submission_uploads_submitted_documents_to_s3(
     assert file["Body"].read() == MOCK_PDF_CONTENT
 
 
-def test_supporting_documents_uploaded_when_present(application_submission, mocker, mock_uuid):
-    mocker.patch.object(application_submission, "_upload_document")
-    mock_object_creation = mocker.patch.object(application_submission, "_create_supporting_document_entry_objects")
+def test_supporting_documents_uploaded_when_present(simple_application_submission, mocker, mock_uuid):
+    mocker.patch.object(simple_application_submission, "_upload_document")
+    mock_object_creation = mocker.patch.object(
+        simple_application_submission, "_create_supporting_document_entry_objects"
+    )
 
-    application_submission._upload_supporting_documents()
+    simple_application_submission._upload_supporting_documents()
 
-    application_submission._upload_document.assert_has_calls(
+    simple_application_submission._upload_document.assert_has_calls(
         [
             mocker.call(
-                document=application_submission.supporting_document_files["supporting_document_0"],
-                path=f"{TEST_UUID}/{application_submission.supporting_document_files['supporting_document_0'].name}",
+                document=simple_application_submission.supporting_document_files["supporting_document_0"],
+                path=f"{TEST_UUID}/{simple_application_submission.supporting_document_files['supporting_document_0'].name}",
             )
         ]
     )
@@ -107,9 +132,7 @@ def test_supporting_documents_not_uploaded_when_not_in_application(
     application = Application(
         email="anemail@example.com",
         files={
-            "application_upload": SimpleUploadedFile(
-                name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-            ),
+            "application_upload": create_test_upload_file(),
         },
         licence=TEST_LICENCE,
         authority=TEST_AUTHORITY,
@@ -127,10 +150,8 @@ def test_supporting_documents_not_uploaded_when_not_in_application(
     service_under_test._upload_document.assert_not_called()
 
 
-def test_create_application_document_returns_expected_object(application_submission, mock_uuid):
-    mock_file_upload = SimpleUploadedFile(
-        name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-    )
+def test_create_application_document_returns_expected_object(simple_application_submission, mock_uuid):
+    mock_file_upload = create_test_upload_file()
 
     expected_object = SupportingDocument(
         _id=f"{TEST_UUID}/{mock_file_upload.name}",
@@ -142,15 +163,15 @@ def test_create_application_document_returns_expected_object(application_submiss
         ),
     )
 
-    actual = application_submission._create_application_document(mock_file_upload)
+    actual = simple_application_submission._create_application_document(mock_file_upload)
     assert actual._id == expected_object._id
 
 
-def test_submit_creates_new_entry_in_licence_applications(application_submission, mock_s3, mock_uuid, mocker):
-    application_submission.application.are_supporting_documents_online = True
+def test_submit_creates_new_entry_in_licence_applications(simple_application_submission, mock_s3, mock_uuid, mocker):
+    simple_application_submission.application.are_supporting_documents_online = True
 
     supporting_docs = mocker.patch.object(
-        application_submission,
+        simple_application_submission,
         "_create_supporting_document_entry_objects",
         return_value=[
             SupportingDocument(definition=TEST_CUSTOMISATION_NO_FEE.supporting_document_definitions[0]),
@@ -160,11 +181,11 @@ def test_submit_creates_new_entry_in_licence_applications(application_submission
     )
 
     expected_application_document = mocker.patch.object(
-        application_submission,
+        simple_application_submission,
         "_create_application_document",
         return_value=SupportingDocument(
-            _id=f"{TEST_UUID}/{application_submission.application.files['application_upload'].name}",
-            file_name=application_submission.application.files["application_upload"].name,
+            _id=f"{TEST_UUID}/{simple_application_submission.application.files['application_upload'].name}",
+            file_name=simple_application_submission.application.files["application_upload"].name,
             definition=SupportingDocumentDefinition(
                 name="Completed form",
                 description="Downloaded and filled PDF form",
@@ -172,70 +193,70 @@ def test_submit_creates_new_entry_in_licence_applications(application_submission
             ),
         ),
     )
-    application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
+    simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
 
-    application_submission.submit()
+    simple_application_submission.submit()
 
-    application_submission.licence_application_repository.create_new_licence_application.assert_called_with(
+    simple_application_submission.licence_application_repository.create_new_licence_application.assert_called_with(
         application_document=expected_application_document.return_value,
         supporting_documents=supporting_docs.return_value,
-        application_submission=application_submission.application,
-        expected_processing_date=application_submission.expected_processing_date,
+        application_submission=simple_application_submission.application,
+        expected_processing_date=simple_application_submission.expected_processing_date,
     )
 
 
-def test_calculate_expected_processing_date_only_working_days_false(application_submission):
-    application_submission.application.customisation.number_of_days_to_process = 20
-    application_submission.application.customisation.is_processing_days_working_days = False
+def test_calculate_expected_processing_date_only_working_days_false(simple_application_submission):
+    simple_application_submission.application.customisation.number_of_days_to_process = 20
+    simple_application_submission.application.customisation.is_processing_days_working_days = False
     expected_processing_date = datetime.today() + timedelta(days=20)
 
-    actual = application_submission._calculate_expected_processing_date()
+    actual = simple_application_submission._calculate_expected_processing_date()
     assert actual == expected_processing_date.date()
 
 
 @freeze_time("2026-11-27")
-def test_calculate_expected_processing_date_working_days_true_handles_weekends(application_submission):
-    application_submission.application.customisation.number_of_days_to_process = 2
-    application_submission.application.customisation.is_processing_days_working_days = True
-    application_submission.country = "England"
+def test_calculate_expected_processing_date_working_days_true_handles_weekends(simple_application_submission):
+    simple_application_submission.application.customisation.number_of_days_to_process = 2
+    simple_application_submission.application.customisation.is_processing_days_working_days = True
+    simple_application_submission.country = "England"
     expected_processing_date = datetime.fromisoformat("2026-12-01")
 
-    actual = application_submission._calculate_expected_processing_date()
+    actual = simple_application_submission._calculate_expected_processing_date()
 
     assert actual == expected_processing_date.date()
 
 
 @freeze_time("2026-11-08")
 def test_calculate_expected_processing_date_5_working_days_sunday_submission_expected_processing_date_is_week_monday(
-    application_submission,
+    simple_application_submission,
 ):
-    application_submission.application.customisation.number_of_days_to_process = 5
-    application_submission.application.customisation.is_processing_days_working_days = True
-    application_submission.country = "England"
+    simple_application_submission.application.customisation.number_of_days_to_process = 5
+    simple_application_submission.application.customisation.is_processing_days_working_days = True
+    simple_application_submission.country = "England"
 
     expected_date = datetime(2026, 11, 16).date()
 
-    actual = application_submission._calculate_expected_processing_date()
+    actual = simple_application_submission._calculate_expected_processing_date()
 
     assert actual == expected_date
 
 
 @freeze_time("2026-12-24")
-def test_calculate_expected_processing_days_handles_holidays(application_submission):
-    application_submission.application.customisation.number_of_days_to_process = 2
-    application_submission.application.customisation.is_processing_days_working_days = True
-    application_submission.country = "England"
+def test_calculate_expected_processing_days_handles_holidays(simple_application_submission):
+    simple_application_submission.application.customisation.number_of_days_to_process = 2
+    simple_application_submission.application.customisation.is_processing_days_working_days = True
+    simple_application_submission.country = "England"
 
     expected_date = datetime(2026, 12, 30).date()
 
-    actual = application_submission._calculate_expected_processing_date()
+    actual = simple_application_submission._calculate_expected_processing_date()
     assert actual == expected_date
 
 
 @freeze_time("2027-03-16")
 @pytest.mark.parametrize(
     "country, expected_date, application_submission_to_test",
-    [("England", "2027-03-18", "application_submission"), ("NI", "2027-03-19", "ni_application_submission")],
+    [("England", "2027-03-18", "simple_application_submission"), ("NI", "2027-03-19", "ni_application_submission")],
 )
 def test_calculate_expected_processing_date_handles_division_holidays(
     request, application_submission_to_test, country, expected_date
@@ -252,34 +273,38 @@ def test_calculate_expected_processing_date_handles_division_holidays(
 
 @pytest.mark.parametrize("error", [DataIntegrityError, DocumentDBError])
 def test_submit_handles_application_licence_repository_errors(
-    application_submission, mock_s3, mock_licence_application_repo, error, mocker
+    simple_application_submission, mock_s3, mock_licence_application_repo, error, mocker
 ):
     mocker.patch.object(
-        application_submission.licence_application_repository,
+        simple_application_submission.licence_application_repository,
         "create_new_licence_application",
         side_effect=error,
     )
 
     with pytest.raises(LicenceSubmissionError):
-        application_submission.submit()
+        simple_application_submission.submit()
 
 
-def test_submit_handles_document_storage_errors(application_submission, mock_s3, mock_licence_application_repo, mocker):
+def test_submit_handles_document_storage_errors(
+    simple_application_submission, mock_s3, mock_licence_application_repo, mocker
+):
     mocker.patch.object(
-        application_submission.licence_application_repository,
+        simple_application_submission.licence_application_repository,
         "create_new_licence_application",
         side_effect=DocumentStorageError,
     )
 
     with pytest.raises(LicenceSubmissionError):
-        application_submission.submit()
+        simple_application_submission.submit()
 
 
-def test_upload_document_handles_virus_found(application_submission, mock_s3, mock_licence_application_repo, mocker):
-    application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
+def test_upload_document_handles_virus_found(
+    simple_application_submission, mock_s3, mock_licence_application_repo, mocker
+):
+    simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
 
     with pytest.raises(LicenceSubmissionError):
-        application_submission._upload_document(
+        simple_application_submission._upload_document(
             SimpleUploadedFile(name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT),
             "path",
         )

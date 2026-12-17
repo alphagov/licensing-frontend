@@ -145,7 +145,6 @@ def test_flatten_pdf_request_happy_path(apto_pdf_provider, mocker):
     assert "file" in encoder.fields
     assert encoder.content_type == f"multipart/form-data; boundary={apto_pdf_provider.boundary}"
     assert encoder.fields["file"][1] == MOCK_PDF_CONTENT
-    # assert kwargs["data"].boundary == apto_pdf_provider.boundary
 
     mock_parse.assert_called()
 
