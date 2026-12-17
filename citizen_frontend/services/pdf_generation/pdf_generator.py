@@ -58,7 +58,7 @@ class PdfGenerator:
 
     def request_flatten_pdf(self, pdf_bytes):
         try:
-            self.pdf_provider.flatten_pdf(pdf_bytes)
+            return self.pdf_provider.flatten_pdf(pdf_bytes)
         except Exception as e:
             logger.error(e)
 

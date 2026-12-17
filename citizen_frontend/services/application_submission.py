@@ -67,9 +67,32 @@ class ApplicationSubmission:
         try:
             logger.info("Handling application submission")
 
-            application_document = self._upload_application_form(
-                application_file=self.application.files["application_upload"]
-            )
+            # TODO do we just attempt to flatten on every submission?
+            #  A call is being made in the scheduled jobs to this anyway...
+
+            if not self.application.customisation.is_variable_fee:
+                application_document = self._upload_application_form(
+                    application_file=self.application.files["application_upload"]
+                )
+            else:
+                application_file = self.application.files["application_upload"]
+                scan_result = self.virus_scanner.scan_file(application_file.file)
+
+                if scan_result != ScanResult.CLEAN:
+                    raise LicenceSubmissionError("Virus scanning failed")
+
+                flattened_pdf, json_representation = self.pdf_generator.request_flatten_pdf(
+                    pdf_bytes=self.application.files["application_upload"]
+                )
+
+                application_document = self._upload_application_form(
+                    application_file=SimpleUploadedFile(
+                        name=application_file.name,
+                        content=flattened_pdf,
+                        content_type=application_file.content_type,
+                    ),
+                    scan_result=scan_result,
+                )
 
             supporting_documents = self._upload_supporting_documents()
 
@@ -84,11 +107,11 @@ class ApplicationSubmission:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
 
-    def _upload_application_form(self, application_file) -> SupportingDocument:
+    def _upload_application_form(self, application_file, scan_result: ScanResult | None = None) -> SupportingDocument:
         application_document = self._create_application_document(application_file)
         logger.info("Uploading application form")
 
-        self._upload_document(document=application_file, path=application_document._id)
+        self._upload_document(document=application_file, path=application_document._id, scan_result=scan_result)
 
         return application_document
 
@@ -104,8 +127,8 @@ class ApplicationSubmission:
 
         return supporting_document_object_entries
 
-    def _upload_document(self, document: SimpleUploadedFile, path: str):
-        result = self.virus_scanner.scan_file(document.file)
+    def _upload_document(self, document: SimpleUploadedFile, path: str, scan_result: ScanResult | None = None):
+        result = self.virus_scanner.scan_file(document.file) if scan_result is None else scan_result
         if result == ScanResult.CLEAN:
             document.file.seek(0)
             self.document_store.store_file(path=path, file=document.file, content_type=document.content_type)

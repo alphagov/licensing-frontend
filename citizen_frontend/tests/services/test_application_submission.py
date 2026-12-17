@@ -76,7 +76,7 @@ def variable_customisation_application_submission(mock_application, mock_uuid, m
 
     mocker.patch.object(service, "licence_application_repository")
     mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
-    mocker.patch.object(service, "pdf_generator")
+    mocker.spy(service.pdf_generator, "request_flatten_pdf")
     yield service
 
 
@@ -87,7 +87,36 @@ def test_apto_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisa
 
     variable_customisation_application_submission.submit()
 
+    variable_customisation_application_submission.virus_scanner.scan_file.assert_called_once()
     variable_customisation_application_submission.pdf_generator.request_flatten_pdf.assert_called()
+
+
+def test_apto_not_called_when_virus_found_on_submission_of_a_variable_fee_customisation(
+    variable_customisation_application_submission,
+):
+    variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
+
+    with pytest.raises(LicenceSubmissionError) as e:
+        variable_customisation_application_submission.submit()
+    assert e.value.args[0] == "Virus scanning failed"
+    variable_customisation_application_submission.pdf_generator.request_flatten_pdf.assert_not_called()
+
+
+def test_s3_upload_call_made_with_result_from_apto():
+    pass
+
+
+def test_s3_upload_call_made_with_uploaded_file_no_response_from_apto():
+    pass
+
+
+def test_normal_journey_followed_if_apto_return_none():
+    # TODO may want to handle some of this in the proxy layer, we return none in some places but alo expect a tuple
+    pass
+
+
+def test_fee_is_extracted_and_written_to_db_in_case_of_apto_response():
+    pass
 
 
 def test_application_submission_uploads_submitted_documents_to_s3(
