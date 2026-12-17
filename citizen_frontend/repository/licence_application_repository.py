@@ -35,6 +35,7 @@ class LicenceApplicationRepository:
         application_document: SupportingDocument,
         supporting_documents: list[SupportingDocument],
         expected_processing_date: datetime.date,
+        fee,
     ):
         try:
             count = self.counter_repo.get_next_count()
@@ -48,11 +49,6 @@ class LicenceApplicationRepository:
                 interaction_sub_id=application_submission.interaction.interaction_sub_id,
             )
 
-            has_fixed_fee_amount = (
-                application_submission.customisation.fixed_fee_amount
-                and application_submission.customisation.fixed_fee_amount.pence > 0
-            )
-
             new_application_entry = LicenceApplication(
                 applicant_email=application_submission.email,
                 authority=application_submission.authority.url_slug,
@@ -63,11 +59,9 @@ class LicenceApplicationRepository:
                 service=service,
                 has_tacit_consent=application_submission.customisation.has_tacit_consent,
                 is_fee_required=application_submission.customisation.is_fee_required,
-                required_payment_amount=application_submission.customisation.fixed_fee_amount
-                if has_fixed_fee_amount
-                else PaymentAmount(),
+                required_payment_amount=PaymentAmount(pence=fee) if fee else PaymentAmount(),
                 supporting_documents=supporting_documents,
-                has_variable_fee=application_submission.customisation.is_fee_required and not has_fixed_fee_amount,
+                has_variable_fee=application_submission.customisation.is_variable_fee,
                 application_status=ApplicationStatus(),
                 expected_processing_date=expected_processing_date,
             )

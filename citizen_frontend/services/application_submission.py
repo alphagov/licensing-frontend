@@ -22,7 +22,7 @@ from citizen_frontend.exceptions import (
 )
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.document_storage import S3Service
-from citizen_frontend.services.pdf_generation.pdf_generator import PdfGenerator
+from citizen_frontend.services.pdf_generation.apto_pdf_provider import get_pdf_provider
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -61,7 +61,7 @@ class ApplicationSubmission:
         self.document_store = S3Service()
         self.licence_application_repository = LicenceApplicationRepository()
         self.virus_scanner = VirusScanner()
-        self.pdf_generator = PdfGenerator()
+        self.pdf_provider = get_pdf_provider()
 
     def submit(self) -> str:
         try:
@@ -79,9 +79,7 @@ class ApplicationSubmission:
                 if scan_result != ScanResult.CLEAN:
                     raise LicenceSubmissionError("Virus scanning failed")
 
-                apto_response = self.pdf_generator.request_flatten_pdf(
-                    pdf_bytes=self.application.files["application_upload"]
-                )
+                apto_response = self.pdf_provider.flatten_pdf(application=self.application.files["application_upload"])
 
                 if apto_response:
                     # TODO if we get a response from apto should we scan before upload,
@@ -108,11 +106,14 @@ class ApplicationSubmission:
 
             supporting_documents = self._upload_supporting_documents()
 
+            fee = self._get_customisation_fee_pence(apto_response)
+
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
                 application_document=application_document,
                 supporting_documents=supporting_documents,
                 expected_processing_date=self.expected_processing_date,
+                fee=fee,
             )
             return application_reference
         except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
@@ -220,9 +221,9 @@ class ApplicationSubmission:
     def _set_holidays(self):
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
 
-    def _get_customisation_fee_pence(self, apto_response: dict | None = None) -> int | None:
+    def _get_customisation_fee_pence(self, apto_response: tuple | None = None) -> int | None:
         if apto_response and self.application.customisation.is_variable_fee:
-            return apto_response["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+            return apto_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
 
         has_fixed_fee_amount = (
             self.application.customisation.fixed_fee_amount

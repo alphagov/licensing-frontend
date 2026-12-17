@@ -56,12 +56,6 @@ class PdfGenerator:
             )
             raise FormNotFoundException("Department not found") from e
 
-    def request_flatten_pdf(self, pdf_bytes):
-        try:
-            return self.pdf_provider.flatten_pdf(pdf_bytes)
-        except Exception as e:
-            logger.error(e)
-
     def _create_return_url(self, authority_slug, licence_slug, interaction_id, interaction_sub_id):
         # TODO do we need to include base URL here, only has the path
         return reverse(
