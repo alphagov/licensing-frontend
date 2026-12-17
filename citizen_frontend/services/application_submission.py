@@ -22,6 +22,7 @@ from citizen_frontend.exceptions import (
 )
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.document_storage import S3Service
+from citizen_frontend.services.pdf_generation.pdf_generator import PdfGenerator
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -60,6 +61,7 @@ class ApplicationSubmission:
         self.document_store = S3Service()
         self.licence_application_repository = LicenceApplicationRepository()
         self.virus_scanner = VirusScanner()
+        self.pdf_generator = PdfGenerator()
 
     def submit(self) -> str:
         try:

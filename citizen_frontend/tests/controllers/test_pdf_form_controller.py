@@ -48,7 +48,7 @@ def test_generate_pdf_form_happy_path(
         buffer = BytesIO(file.read())
         buffer.seek(0)
 
-    mock_pdf_generator.handle_request.return_value = (buffer, "file_name")
+    mock_pdf_generator.request_pdf_form.return_value = (buffer, "file_name")
 
     response = client.get(generate_form_url())
 
@@ -65,7 +65,7 @@ def test_generate_pdf_form_happy_path(
         interaction_id=TEST_LICENCE.licence_interactions[0].interaction_id,
         interaction_sub_id=TEST_LICENCE.licence_interactions[0].interaction_sub_id,
     )
-    mock_pdf_generator.handle_request.assert_called_with(
+    mock_pdf_generator.request_pdf_form.assert_called_with(
         authority=mock_get_licence_interaction_context.return_value[1],
         licence=mock_get_licence_interaction_context.return_value[0],
         interaction=mock_get_licence_interaction_context.return_value[2],
@@ -82,7 +82,7 @@ def test_generate_pdf_form_returns_500_response_general_pdf_generation_error(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
-    mock_pdf_generator.handle_request.side_effect = PDFGenerationGeneralError("Error generating PDF")
+    mock_pdf_generator.request_pdf_form.side_effect = PDFGenerationGeneralError("Error generating PDF")
 
     response = client.get(generate_form_url())
 
@@ -97,7 +97,7 @@ def test_generate_pdf_form_returns_503_response_pdf_unavailable_error(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
-    mock_pdf_generator.handle_request.side_effect = PDFProviderUnavailableError("Error generating PDF, unavailable")
+    mock_pdf_generator.request_pdf_form.side_effect = PDFProviderUnavailableError("Error generating PDF, unavailable")
 
     response = client.get(generate_form_url())
 

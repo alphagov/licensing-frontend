@@ -25,14 +25,16 @@ from citizen_frontend.exceptions import (
 from citizen_frontend.services.application_submission import Application, ApplicationSubmission
 
 
+def create_test_upload_file():
+    return SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
+
+
 @pytest.fixture
 def mock_application():
     yield Application(
         email="anemail@example.com",
         files={
-            "application_upload": SimpleUploadedFile(
-                name="application_upload.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
-            ),
+            "application_upload": create_test_upload_file(),
             "supporting_document_0": SimpleUploadedFile(
                 name="supporting_document_0.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT
             ),
@@ -66,9 +68,7 @@ def ni_application_submission(mock_application, mock_uuid, mocker, mock_s3_servi
 
 
 @pytest.fixture
-def variable_customisation_application_submission(
-    mock_application, mock_uuid, mock_s3_service, mock_virus_scanner, mocker
-):
+def variable_customisation_application_submission(mock_application, mock_uuid, mock_s3, mock_virus_scanner, mocker):
     variable_customisation_application = deepcopy(mock_application)
     variable_customisation_application.customisation = TEST_CUSTOMISATION_VARIABLE_FEE
 
@@ -76,21 +76,22 @@ def variable_customisation_application_submission(
 
     mocker.patch.object(service, "licence_application_repository")
     mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
+    mocker.patch.object(service, "pdf_generator")
     yield service
-
-
-def create_test_upload_file():
-    return SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
 
 
 def test_apto_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisation(
     variable_customisation_application_submission,
 ):
-    pass
+    variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
+
+    variable_customisation_application_submission.submit()
+
+    variable_customisation_application_submission.pdf_generator.request_flatten_pdf.assert_called()
 
 
 def test_application_submission_uploads_submitted_documents_to_s3(
-    mock_s3, simple_application_submission, mock_uuid, mock_s3_client, mocker
+    mock_s3, simple_application_submission, mock_uuid, mock_s3_client
 ):
     simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
     mock_file_upload = create_test_upload_file()

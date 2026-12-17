@@ -13,26 +13,28 @@ from citizen_frontend.services.pdf_generation.apto_pdf_provider import get_pdf_p
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
+# TODO think about naming, PDFServiceProxy?
+
 
 class PdfGenerator:
     def __init__(self):
         self.pdf_provider = get_pdf_provider()
         self.department_repository = DepartmentRepository()
 
-    def handle_request(
+    def request_pdf_form(
         self, authority: Authority, licence: Licence, interaction: LicenceInteraction, customisation: Customisation
     ):
         try:
             department = self.department_repository.get_department_by_id(department_id=customisation.department)
 
-            return_url = self.create_return_url(
+            return_url = self._create_return_url(
                 authority_slug=authority.url_slug,
                 licence_slug=licence.url_slug,
                 interaction_id=interaction.interaction_id,
                 interaction_sub_id=interaction.interaction_sub_id,
             )
 
-            file_path = self.create_download_file_path(authority=authority, interaction=interaction)
+            file_path = self._create_download_file_path(authority=authority, interaction=interaction)
 
             application_pdf_form = self.pdf_provider.request_pdf_form(
                 authority=authority,
@@ -54,8 +56,13 @@ class PdfGenerator:
             )
             raise FormNotFoundException("Department not found") from e
 
-    @staticmethod
-    def create_return_url(authority_slug, licence_slug, interaction_id, interaction_sub_id):
+    def request_flatten_pdf(self, pdf_bytes):
+        try:
+            self.pdf_provider.flatten_pdf(pdf_bytes)
+        except Exception as e:
+            logger.error(e)
+
+    def _create_return_url(self, authority_slug, licence_slug, interaction_id, interaction_sub_id):
         # TODO do we need to include base URL here, only has the path
         return reverse(
             "begin_application_steps",
@@ -67,6 +74,5 @@ class PdfGenerator:
             },
         )
 
-    @staticmethod
-    def create_download_file_path(authority: Authority, interaction: LicenceInteraction):
+    def _create_download_file_path(self, authority: Authority, interaction: LicenceInteraction):
         return f"{authority.name.replace(' ', '_')}_{interaction.licence_interaction_name.replace(' ', '_')}.pdf"

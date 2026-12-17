@@ -15,7 +15,7 @@ def mock_service(mocker):
 
 
 def test_pdf_generator_calls_correct_services_with_args(mock_service, mocker):
-    mock_create_file_path = mocker.patch.object(mock_service, "create_download_file_path")
+    mock_create_file_path = mocker.patch.object(mock_service, "_create_download_file_path")
     mock_create_file_path.return_value = (
         f"{TEST_AUTHORITY.name.replace(' ', '_')}_"
         f"{TEST_LICENCE_INTERACTION.licence_interaction_name.replace(' ', '_')}.pdf"
@@ -32,7 +32,7 @@ def test_pdf_generator_calls_correct_services_with_args(mock_service, mocker):
         ),
     )
 
-    actual = mock_service.handle_request(
+    actual = mock_service.request_pdf_form(
         authority=TEST_AUTHORITY,
         licence=TEST_LICENCE,
         interaction=TEST_LICENCE_INTERACTION,
@@ -48,7 +48,7 @@ def test_pdf_generator_calls_correct_services_with_args(mock_service, mocker):
         licence=TEST_LICENCE,
         department=mock_service.department_repository.get_department_by_id.return_value,
         customisation=TEST_CUSTOMISATION_FIXED_FEE,
-        return_url=mock_service.create_return_url(
+        return_url=mock_service._create_return_url(
             licence_slug=TEST_LICENCE.url_slug,
             authority_slug=TEST_AUTHORITY.url_slug,
             interaction_id=TEST_LICENCE.licence_interactions[0].interaction_id,
@@ -75,7 +75,7 @@ def test_pdf_generator_creates_return_url(mock_service):
     )
 
     assert (
-        mock_service.create_return_url(
+        mock_service._create_return_url(
             licence_slug=TEST_LICENCE.url_slug,
             authority_slug=TEST_AUTHORITY.url_slug,
             interaction_id=TEST_LICENCE.licence_interactions[0].interaction_id,
@@ -92,7 +92,7 @@ def test_pdf_generator_creates_download_file_path(mock_service):
         f"{TEST_LICENCE_INTERACTION.licence_interaction_name.replace(' ', '_')}.pdf"
     )
 
-    actual = mock_service.create_download_file_path(authority=TEST_AUTHORITY, interaction=TEST_LICENCE_INTERACTION)
+    actual = mock_service._create_download_file_path(authority=TEST_AUTHORITY, interaction=TEST_LICENCE_INTERACTION)
 
     assert actual == expected_download_file_path
 

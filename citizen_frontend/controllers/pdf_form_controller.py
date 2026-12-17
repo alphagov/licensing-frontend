@@ -41,7 +41,7 @@ def generate_pdf_form(
 
         pdf_generator = PdfGenerator()
 
-        file, file_name = pdf_generator.handle_request(
+        file, file_name = pdf_generator.request_pdf_form(
             authority=authority,
             licence=licence,
             interaction=interaction,
