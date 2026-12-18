@@ -35,8 +35,9 @@ class LicenceApplicationRepository:
         application_document: SupportingDocument,
         supporting_documents: list[SupportingDocument],
         expected_processing_date: datetime.date,
-        fee: int,
+        fee: int | None,
         application_status: ApplicationStatus,
+        extracted_application_data: str = "",
     ):
         try:
             count = self.counter_repo.get_next_count()
@@ -65,6 +66,7 @@ class LicenceApplicationRepository:
                 has_variable_fee=application_submission.customisation.is_variable_fee,
                 application_status=application_status,
                 expected_processing_date=expected_processing_date,
+                extracted_application_data=extracted_application_data,
             )
 
             new_application_entry.full_clean()

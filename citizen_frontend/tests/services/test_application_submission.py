@@ -245,6 +245,7 @@ def test_submit_creates_new_entry_in_licence_applications(simple_application_sub
         expected_processing_date=simple_application_submission.expected_processing_date,
         fee=0,
         application_status=simple_application_submission.application_data_status,
+        extracted_application_data=simple_application_submission.application_data,
     )
 
 

@@ -64,6 +64,7 @@ class ApplicationSubmission:
         self.pdf_provider = get_pdf_provider()
         self.pdf_provider_response = None
         self.application_data_status = ApplicationStatus()
+        self.application_data = ""
 
     def submit(self) -> str:
         try:
@@ -83,8 +84,7 @@ class ApplicationSubmission:
 
             fee = self._get_customisation_fee_pence(self.pdf_provider_response)
 
-            # TODO the state written for this object is different if the apto call has been successful or not,
-            #  we also need to write the json or pdf portion somewhere.
+            # TODO  we also need to write the json or pdf portion somewhere.
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
                 application_document=application_document,
@@ -92,6 +92,7 @@ class ApplicationSubmission:
                 expected_processing_date=self.expected_processing_date,
                 fee=fee,
                 application_status=self.application_data_status,
+                extracted_application_data=self.application_data,
             )
             return application_reference
         except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
@@ -145,9 +146,8 @@ class ApplicationSubmission:
         self,
     ) -> list[SupportingDocument]:
 
-        logger.info("Uploading supporting documents")
         supporting_document_object_entries = self._create_supporting_document_entry_objects()
-
+        logger.info("Uploading supporting documents")
         for _key, value in self.supporting_document_files.items():
             self._upload_document(document=value, path=f"{self.upload_id}/{value.name}")
 
@@ -162,7 +162,7 @@ class ApplicationSubmission:
             raise LicenceSubmissionError("Virus scanning failed")
 
     def _create_supporting_document_entry_objects(self) -> list[SupportingDocument]:
-
+        logger.info("Creating database application document for supporting documents")
         if not self.application.are_supporting_documents_online:
             return [
                 SupportingDocument(definition=supporting_document_definition)
@@ -188,6 +188,7 @@ class ApplicationSubmission:
         return supporting_document_entries
 
     def _create_application_document(self, application_file: SimpleUploadedFile) -> SupportingDocument:
+        logger.info("Creating database application document for application upload")
         return SupportingDocument(
             _id=f"{self.upload_id}/{application_file.name}",
             file_name=application_file.name,
@@ -236,7 +237,12 @@ class ApplicationSubmission:
 
     def _get_customisation_fee_pence(self, apto_response: tuple | None = None) -> int | None:
         if apto_response and self.application.customisation.is_variable_fee:
-            return apto_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+            try:
+                logger.info("Attempting to extract fee from PDF provider response.")
+                return apto_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+            except KeyError:
+                logger.warning("PDF provider response did not contain fee details.")
+                return 0
 
         has_fixed_fee_amount = (
             self.application.customisation.fixed_fee_amount
