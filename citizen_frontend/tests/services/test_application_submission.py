@@ -82,18 +82,23 @@ def variable_customisation_application_submission(mock_application, mock_uuid, m
     yield service
 
 
-def test_apto_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisation(
+def test_pdf_provider_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisation(
     variable_customisation_application_submission,
 ):
     variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
 
     variable_customisation_application_submission.submit()
 
+    # TODO this may become twice, once for the original file, once for the flattened file
     variable_customisation_application_submission.virus_scanner.scan_file.assert_called_once()
+
     variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_called()
+    assert variable_customisation_application_submission.application_data_status.is_data_available
+    assert variable_customisation_application_submission.application_data_status.is_processed
+    assert variable_customisation_application_submission.application_data_status.process_attempt_count == 1
 
 
-def test_apto_not_called_when_virus_found_on_submission_of_a_variable_fee_customisation(
+def test_pdf_provider_not_called_when_virus_found_on_submission_of_a_variable_fee_customisation(
     variable_customisation_application_submission,
 ):
     variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
@@ -104,20 +109,24 @@ def test_apto_not_called_when_virus_found_on_submission_of_a_variable_fee_custom
     variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_not_called()
 
 
-def test_s3_upload_call_made_with_result_from_apto():
+def test_s3_upload_call_made_with_result_from_pdf_provider():
     pass
 
 
-def test_s3_upload_call_made_with_uploaded_file_no_response_from_apto():
+def test_s3_upload_call_made_with_uploaded_file_no_response_from_pdf_provider():
     pass
 
 
-def test_normal_journey_followed_if_apto_return_none():
-    # TODO may want to handle some of this in the proxy layer, we return none in some places but alo expect a tuple
+def test_normal_journey_followed_if_pdf_provider_return_none():
+    # TODO proxy layer removed, not necessary, we weren't doing any other logic to require it.
     pass
 
 
-def test_fee_is_extracted_and_written_to_db_in_case_of_apto_response():
+def test_fee_is_extracted_and_written_to_db_in_case_of_pdf_provider_response():
+    # TODO we have tested the fee is extracted,
+    #  could add a spy on the function to make sure it is called,
+    #  how do we want to check that the correct fee is being written...?
+
     pass
 
 
@@ -235,6 +244,7 @@ def test_submit_creates_new_entry_in_licence_applications(simple_application_sub
         application_submission=simple_application_submission.application,
         expected_processing_date=simple_application_submission.expected_processing_date,
         fee=0,
+        application_status=simple_application_submission.application_data_status,
     )
 
 
@@ -357,7 +367,7 @@ def test_get_customisation_fee_pence_fixed_fee_customisation_returns_fixed_fee_a
     )
 
 
-def test_get_customisation_fee_pence_variable_fee_customisation_returns_extracted_fee_amount_apto_response_present(
+def test_get_customisation_fee_pence_variable_fee_customisation_extracts_fee_amount_pdf_provider_response_present(
     variable_customisation_application_submission,
 ):
     response = variable_customisation_application_submission.pdf_provider.flatten_pdf(create_test_upload_file())
@@ -367,10 +377,12 @@ def test_get_customisation_fee_pence_variable_fee_customisation_returns_extracte
     )
 
 
-def test_get_customisation_fee_pence_variable_fee_customisation_returns_0_no_apto_response(
+def test_get_customisation_fee_pence_variable_fee_customisation_returns_0_no_pdf_provider_response(
     variable_customisation_application_submission, mocker
 ):
-    mock_apto_response = mocker.patch.object(variable_customisation_application_submission.pdf_provider, "flatten_pdf")
-    mock_apto_response.return_value = None
+    mock_pdf_provider_response = mocker.patch.object(
+        variable_customisation_application_submission.pdf_provider, "flatten_pdf"
+    )
+    mock_pdf_provider_response.return_value = None
 
     assert variable_customisation_application_submission._get_customisation_fee_pence() == 0

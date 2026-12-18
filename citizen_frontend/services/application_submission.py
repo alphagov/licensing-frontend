@@ -71,8 +71,6 @@ class ApplicationSubmission:
 
             # TODO do we just attempt to flatten on every submission?
             #  A call is being made in the scheduled jobs to this anyway...
-
-            # TODO retry logic for calling apto to flatten pdf
             if self.application.customisation.is_variable_fee:
                 application_document = self._process_variable_fee_customisation_application_form_upload_document()
 
@@ -93,6 +91,7 @@ class ApplicationSubmission:
                 supporting_documents=supporting_documents,
                 expected_processing_date=self.expected_processing_date,
                 fee=fee,
+                application_status=self.application_data_status,
             )
             return application_reference
         except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
@@ -109,8 +108,10 @@ class ApplicationSubmission:
 
         self.pdf_provider_response = self.pdf_provider.flatten_pdf(application=application_file)
 
+        self.application_data_status.process_attempt_count = 1
+
         if self.pdf_provider_response:
-            # TODO if we get a response from apto should we scan before upload,
+            # TODO if we get a response from apto should we scan before upload?,
             #  this file won't have been scanned only the one we sent to apto
             application_document = self._upload_application_form(
                 application_file=SimpleUploadedFile(
@@ -120,8 +121,12 @@ class ApplicationSubmission:
                 ),
                 scan_result=scan_result,
             )
+            # TODO may have to remove scan_result here,
+            #  on scan failure here what do we do and log,
+            #  the virus hasn't come from the user file but an issue on pdf provider side...
+            self.application_data_status.is_data_available = True
+            self.application_data_status.is_processed = True
         else:
-            # TODO in this case we will have already scanned the file
             application_document = self._upload_application_form(
                 application_file=self.application.files["application_upload"],
                 scan_result=scan_result,

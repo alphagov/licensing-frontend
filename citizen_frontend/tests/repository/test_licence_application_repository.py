@@ -2,7 +2,7 @@ from copy import deepcopy
 from datetime import datetime
 
 import pytest
-from common.models.licence_application import SupportingDocument
+from common.models.licence_application import ApplicationStatus, SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from conftest import (
     TEST_AUTHORITY,
@@ -69,6 +69,7 @@ VALID_LICENCE_APPLICATION_ARGS = {
     ),
     "expected_processing_date": MOCK_EXPECTED_PROCESSING_DATE,
     "fee": None,
+    "application_status": ApplicationStatus(),
 }
 
 VALID_LICENCE_APPLICATION_CUSTOMISATION_WITH_FIXED_FEE = deepcopy(VALID_LICENCE_APPLICATION_ARGS)

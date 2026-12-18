@@ -35,7 +35,8 @@ class LicenceApplicationRepository:
         application_document: SupportingDocument,
         supporting_documents: list[SupportingDocument],
         expected_processing_date: datetime.date,
-        fee,
+        fee: int,
+        application_status: ApplicationStatus,
     ):
         try:
             count = self.counter_repo.get_next_count()
@@ -62,7 +63,7 @@ class LicenceApplicationRepository:
                 required_payment_amount=PaymentAmount(pence=fee) if fee else PaymentAmount(),
                 supporting_documents=supporting_documents,
                 has_variable_fee=application_submission.customisation.is_variable_fee,
-                application_status=ApplicationStatus(),
+                application_status=application_status,
                 expected_processing_date=expected_processing_date,
             )
 
