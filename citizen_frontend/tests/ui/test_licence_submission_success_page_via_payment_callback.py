@@ -10,11 +10,12 @@ from conftest import (
     TEST_LICENCE_APPLICATION,
     TEST_PAYMENT,
 )
+from django.urls import reverse
 
 
 @pytest.fixture
-def test_payment_callback_success_url(live_server):
-    return f"{live_server.url}/apply-for-a-licence/payment/licenceCallback?id=gds-test-1813030"
+def test_payment_callback_success_url():
+    return reverse("payment_licence_callback", query={"id": "gds-test-1813030"})
 
 
 @pytest.fixture

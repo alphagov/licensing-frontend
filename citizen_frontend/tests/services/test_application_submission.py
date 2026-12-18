@@ -15,12 +15,12 @@ from conftest import (
     TEST_LICENCE,
     TEST_UUID,
 )
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import DatabaseError
 from freezegun import freeze_time
 
 from citizen_frontend.exceptions import (
-    DataIntegrityError,
-    DocumentDBError,
     DocumentStorageError,
     LicenceSubmissionError,
 )
@@ -50,7 +50,7 @@ def mock_application():
 
 
 @pytest.fixture
-def simple_application_submission(mock_s3_service, mocker, mock_application, mock_uuid, mock_virus_scanner):
+def simple_application_submission(mock_s3, mocker, mock_application, mock_uuid, mock_virus_scanner):
     service = ApplicationSubmission(mock_application)
     mocker.patch.object(service, "licence_application_repository")
     mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
@@ -151,7 +151,7 @@ def test_submission_of_a_variable_fee_customisation_throws_error_when_a_virus_is
 
 
 def test_application_submission_uploads_submitted_documents_to_s3(
-    mock_s3, simple_application_submission, mock_uuid, mock_s3_client
+    simple_application_submission, mock_uuid, mock_s3_client
 ):
     simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
     mock_file_upload = create_test_upload_file()
@@ -228,7 +228,7 @@ def test_create_application_document_returns_expected_object(simple_application_
     assert actual._id == expected_object._id
 
 
-def test_submit_creates_new_entry_in_licence_applications(simple_application_submission, mock_s3, mock_uuid, mocker):
+def test_submit_creates_new_entry_in_licence_applications(simple_application_submission, mock_uuid, mocker):
     simple_application_submission.application.are_supporting_documents_online = True
 
     supporting_docs = mocker.patch.object(
@@ -335,10 +335,8 @@ def test_calculate_expected_processing_date_handles_division_holidays(
     assert actual == expected_date
 
 
-@pytest.mark.parametrize("error", [DataIntegrityError, DocumentDBError])
-def test_submit_handles_application_licence_repository_errors(
-    simple_application_submission, mock_s3, mock_licence_application_repo, error, mocker
-):
+@pytest.mark.parametrize("error", [DatabaseError, ValidationError])
+def test_submit_handles_application_licence_repository_errors(simple_application_submission, error, mocker):
     mocker.patch.object(
         simple_application_submission.licence_application_repository,
         "create_new_licence_application",
@@ -349,12 +347,10 @@ def test_submit_handles_application_licence_repository_errors(
         simple_application_submission.submit()
 
 
-def test_submit_handles_document_storage_errors(
-    simple_application_submission, mock_s3, mock_licence_application_repo, mocker
-):
+def test_submit_handles_document_storage_errors(simple_application_submission, mocker):
     mocker.patch.object(
-        simple_application_submission.licence_application_repository,
-        "create_new_licence_application",
+        simple_application_submission.document_store,
+        "store_file",
         side_effect=DocumentStorageError,
     )
 
@@ -362,9 +358,7 @@ def test_submit_handles_document_storage_errors(
         simple_application_submission.submit()
 
 
-def test_upload_document_handles_virus_found(
-    simple_application_submission, mock_s3, mock_licence_application_repo, mocker
-):
+def test_upload_document_handles_virus_found(simple_application_submission):
     simple_application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
 
     with pytest.raises(LicenceSubmissionError):

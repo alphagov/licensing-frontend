@@ -11,7 +11,6 @@ from django.views.decorators.cache import never_cache
 import citizen_frontend.repository.interaction_customisation_repository as interaction_customisation_repository
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
 from citizen_frontend.repository.department_repository import DepartmentRepository
-from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 
 
 @never_cache
@@ -43,7 +42,7 @@ def application_uploaded(request):
 
 
 def get_details(application_ref):
-    application_repo = LicenceApplicationRepository()
+    application_repo = LicenceApplication
     application = application_repo.get_application_from_id(application_ref)
     licence, authority, interaction, _ = licence_lookup_service.get_licence_interaction_context(
         application.authority,

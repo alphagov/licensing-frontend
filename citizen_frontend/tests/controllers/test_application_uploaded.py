@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 import pytest
+from common.models.licence_application import LicenceApplication
 from conftest import (
     TEST_AUTHORITY,
     TEST_CUSTOMISATION_FIXED_FEE,
@@ -16,11 +17,9 @@ from pytest_django.asserts import assertTemplateUsed
 
 @pytest.fixture
 def mock_application_repo(mocker):
-    mock_repo = mocker.MagicMock()
-    mocker.patch(
-        "citizen_frontend.controllers.application_uploaded.LicenceApplicationRepository", return_value=mock_repo
-    )
-    yield mock_repo
+    repo = LicenceApplication
+    mocker.patch.object(repo, "get_application_from_id", return_value=TEST_LICENCE_APPLICATION)
+    yield repo
 
 
 @pytest.fixture
@@ -105,7 +104,6 @@ def test_get_details_calls_correct_repository_to_get_application_from_id(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
-    mock_application_repo.get_application_from_id.return_value = TEST_LICENCE_APPLICATION
     session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
     mock_application_repo.get_application_from_id.assert_called()
@@ -117,7 +115,6 @@ def test_get_details_calls_licence_look_up_service_with_correct_args(
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
-    mock_application_repo.get_application_from_id.return_value = TEST_LICENCE_APPLICATION
 
     session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
@@ -135,7 +132,6 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
-    mock_application_repo.get_application_from_id.return_value = TEST_LICENCE_APPLICATION
 
     session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 

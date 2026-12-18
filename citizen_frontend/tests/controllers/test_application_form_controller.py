@@ -1,8 +1,16 @@
 from copy import deepcopy
 
 import pytest
+from common.models.licence_application import LicenceApplication
 from common.services.virus_scanner import ScanResult, VirusScanner
-from conftest import MOCK_PDF_CONTENT, TEST_AUTHORITY, TEST_CUSTOMISATION_NO_FEE, TEST_LICENCE, TEST_UUID
+from conftest import (
+    MOCK_PDF_CONTENT,
+    TEST_AUTHORITY,
+    TEST_CUSTOMISATION_NO_FEE,
+    TEST_LICENCE,
+    TEST_LICENCE_APPLICATION,
+    TEST_UUID,
+)
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -64,9 +72,15 @@ def mock_scanner(mocker):
 
 
 @pytest.fixture
-def application_submission_service(mock_s3, mock_s3_client, mock_licence_application_repo, mocker, mock_scanner):
+def application_submission_service(mock_s3, mock_s3_client, mocker, mock_scanner):
+    mock_licence_application = LicenceApplication
+    mocker.patch.object(mock_licence_application, "_get_next_count", return_value=1)
+    mocker.patch.object(
+        mock_licence_application, "create_new_licence_application", return_value=TEST_LICENCE_APPLICATION
+    )
+
     service = ApplicationSubmission(mock_application)
-    mocker.patch.object(service, "licence_application_repository", mock_licence_application_repo)
+    mocker.patch.object(service, "licence_application_repository", mock_licence_application)
     yield service
 
 

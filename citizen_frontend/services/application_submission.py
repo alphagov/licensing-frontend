@@ -9,20 +9,19 @@ from common.enums.countries import Countries
 from common.models.authority import Authority
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
-from common.models.licence_application import ApplicationStatus, SupportingDocument
+from common.models.licence_application import ApplicationStatus, LicenceApplication, SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from common.services.virus_scanner import ScanResult, VirusScanner
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import DatabaseError
 from django.utils import timezone
 from govuk_bank_holidays.bank_holidays import BankHolidays
 
 from citizen_frontend.exceptions import (
-    DataIntegrityError,
-    DocumentDBError,
     DocumentStorageError,
     LicenceSubmissionError,
 )
-from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.document_storage import S3Service
 from citizen_frontend.services.pdf_generation.apto_pdf_provider import get_pdf_provider
 
@@ -61,7 +60,7 @@ class ApplicationSubmission:
         self.holidays = self._set_holidays()
         self.expected_processing_date = self._calculate_expected_processing_date()
         self.document_store = S3Service()
-        self.licence_application_repository = LicenceApplicationRepository()
+        self.licence_application_repository = LicenceApplication
         self.virus_scanner = VirusScanner()
         self.pdf_provider = get_pdf_provider()
         self.pdf_provider_response: tuple[BytesIO, dict] | None = None
@@ -96,7 +95,7 @@ class ApplicationSubmission:
                 extracted_application_data=self.application_data,
             )
             return application_reference
-        except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
+        except (DatabaseError, ValidationError, DocumentStorageError) as e:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
 
