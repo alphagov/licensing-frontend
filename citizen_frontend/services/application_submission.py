@@ -1,4 +1,5 @@
 import datetime
+import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -84,7 +85,6 @@ class ApplicationSubmission:
 
             fee = self._get_customisation_fee_pence(self.pdf_provider_response)
 
-            # TODO  we also need to write the json or pdf portion somewhere.
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
                 application_document=application_document,
@@ -127,6 +127,7 @@ class ApplicationSubmission:
             #  the virus hasn't come from the user file but an issue on pdf provider side...
             self.application_data_status.is_data_available = True
             self.application_data_status.is_processed = True
+            self.application_data = json.dumps(self.pdf_provider_response[1])
         else:
             application_document = self._upload_application_form(
                 application_file=self.application.files["application_upload"],

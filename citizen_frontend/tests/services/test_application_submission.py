@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from datetime import datetime, timedelta
 
@@ -96,6 +97,9 @@ def test_pdf_provider_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_c
     assert variable_customisation_application_submission.application_data_status.is_data_available
     assert variable_customisation_application_submission.application_data_status.is_processed
     assert variable_customisation_application_submission.application_data_status.process_attempt_count == 1
+    assert variable_customisation_application_submission.application_data == json.dumps(
+        variable_customisation_application_submission.pdf_provider_response[1]
+    )
 
 
 def test_pdf_provider_not_called_when_virus_found_on_submission_of_a_variable_fee_customisation(
