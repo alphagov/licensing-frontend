@@ -83,7 +83,7 @@ class ApplicationSubmission:
 
             supporting_documents = self._upload_supporting_documents()
 
-            fee = self._get_customisation_fee_pence(self.pdf_provider_response)
+            fee = self._get_customisation_fee_pence()
 
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
@@ -236,12 +236,12 @@ class ApplicationSubmission:
     def _set_holidays(self):
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
 
-    def _get_customisation_fee_pence(self, apto_response: tuple | None = None) -> int | None:
-        if apto_response and self.application.customisation.is_variable_fee:
+    def _get_customisation_fee_pence(self) -> int | None:
+        if self.pdf_provider_response and self.application.customisation.is_variable_fee:
             try:
                 logger.info("Attempting to extract fee from PDF provider response.")
-                return apto_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
-            except KeyError:
+                return self.pdf_provider_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+            except KeyError, ValueError:
                 logger.warning("PDF provider response did not contain fee details.")
                 return 0
 

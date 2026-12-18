@@ -80,11 +80,12 @@ def variable_customisation_application_submission(mock_application, mock_uuid, m
     mocker.patch.object(service, "licence_application_repository")
     mocker.patch.object(service, "virus_scanner", return_value=mock_virus_scanner)
     mocker.spy(service.pdf_provider, "flatten_pdf")
+    mocker.spy(service, "_get_customisation_fee_pence")
     yield service
 
 
-def test_pdf_provider_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_customisation(
-    variable_customisation_application_submission,
+def test_submission_of_a_variable_fee_customisation_when_pdf_provider_has_response(
+    variable_customisation_application_submission, mock_uuid, mock_s3_client
 ):
     variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
 
@@ -101,8 +102,42 @@ def test_pdf_provider_is_called_to_flatten_pdf_on_submission_of_a_variable_fee_c
         variable_customisation_application_submission.pdf_provider_response[1]
     )
 
+    file = mock_s3_client.get_object(
+        Bucket="test-bucket",
+        Key=f"{TEST_UUID}/application.pdf",
+    )
+    assert file["Body"].read() == variable_customisation_application_submission.pdf_provider_response[0]
 
-def test_pdf_provider_not_called_when_virus_found_on_submission_of_a_variable_fee_customisation(
+    variable_customisation_application_submission._get_customisation_fee_pence.assert_called_once()
+    variable_customisation_application_submission.licence_application_repository.create_new_licence_application.assert_called()
+
+
+def test_submission_of_a_variable_fee_customisation_when_no_response_from_pdf_provider(
+    variable_customisation_application_submission, mock_uuid, mock_s3_client, mocker
+):
+    variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
+    mocker.patch.object(variable_customisation_application_submission.pdf_provider, "flatten_pdf", return_value=None)
+
+    variable_customisation_application_submission.submit()
+
+    variable_customisation_application_submission.virus_scanner.scan_file.assert_called_once()
+
+    variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_called()
+    assert not variable_customisation_application_submission.application_data_status.is_data_available
+    assert not variable_customisation_application_submission.application_data_status.is_processed
+    assert variable_customisation_application_submission.application_data_status.process_attempt_count == 1
+    assert variable_customisation_application_submission.application_data == ""
+
+    file = mock_s3_client.get_object(
+        Bucket="test-bucket",
+        Key=f"{TEST_UUID}/application.pdf",
+    )
+    assert file["Body"].read() == MOCK_PDF_CONTENT
+    variable_customisation_application_submission._get_customisation_fee_pence.assert_called_once()
+    variable_customisation_application_submission.licence_application_repository.create_new_licence_application.assert_called()
+
+
+def test_submission_of_a_variable_fee_customisation_throws_error_when_a_virus_is_found(
     variable_customisation_application_submission,
 ):
     variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.INFECTED
@@ -111,27 +146,8 @@ def test_pdf_provider_not_called_when_virus_found_on_submission_of_a_variable_fe
         variable_customisation_application_submission.submit()
     assert e.value.args[0] == "Virus scanning failed"
     variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_not_called()
-
-
-def test_s3_upload_call_made_with_result_from_pdf_provider():
-    pass
-
-
-def test_s3_upload_call_made_with_uploaded_file_no_response_from_pdf_provider():
-    pass
-
-
-def test_normal_journey_followed_if_pdf_provider_return_none():
-    # TODO proxy layer removed, not necessary, we weren't doing any other logic to require it.
-    pass
-
-
-def test_fee_is_extracted_and_written_to_db_in_case_of_pdf_provider_response():
-    # TODO we have tested the fee is extracted,
-    #  could add a spy on the function to make sure it is called,
-    #  how do we want to check that the correct fee is being written...?
-
-    pass
+    variable_customisation_application_submission._get_customisation_fee_pence.assert_not_called()
+    variable_customisation_application_submission.licence_application_repository.create_new_licence_application.assert_not_called()
 
 
 def test_application_submission_uploads_submitted_documents_to_s3(
@@ -375,11 +391,17 @@ def test_get_customisation_fee_pence_fixed_fee_customisation_returns_fixed_fee_a
 def test_get_customisation_fee_pence_variable_fee_customisation_extracts_fee_amount_pdf_provider_response_present(
     variable_customisation_application_submission,
 ):
-    response = variable_customisation_application_submission.pdf_provider.flatten_pdf(create_test_upload_file())
-    assert (
-        variable_customisation_application_submission._get_customisation_fee_pence(response)
-        == response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+    variable_customisation_application_submission.pdf_provider_response = (
+        variable_customisation_application_submission.pdf_provider.flatten_pdf(create_test_upload_file())
     )
+    actual = variable_customisation_application_submission._get_customisation_fee_pence()
+    assert (
+        actual
+        == variable_customisation_application_submission.pdf_provider_response[1]["Root"]["CommonSections"][
+            "PaymentDetails"
+        ]["Payment"]
+    )
+    assert actual != 0
 
 
 def test_get_customisation_fee_pence_variable_fee_customisation_returns_0_no_pdf_provider_response(
