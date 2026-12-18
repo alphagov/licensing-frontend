@@ -7,7 +7,7 @@ from common.enums.countries import Countries
 from common.models.authority import Authority
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence, LicenceInteraction
-from common.models.licence_application import SupportingDocument
+from common.models.licence_application import ApplicationStatus, SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from common.services.virus_scanner import ScanResult, VirusScanner
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -62,6 +62,8 @@ class ApplicationSubmission:
         self.licence_application_repository = LicenceApplicationRepository()
         self.virus_scanner = VirusScanner()
         self.pdf_provider = get_pdf_provider()
+        self.pdf_provider_response = None
+        self.application_data_status = ApplicationStatus()
 
     def submit(self) -> str:
         try:
@@ -71,33 +73,8 @@ class ApplicationSubmission:
             #  A call is being made in the scheduled jobs to this anyway...
 
             # TODO retry logic for calling apto to flatten pdf
-            apto_response = None
             if self.application.customisation.is_variable_fee:
-                application_file = self.application.files["application_upload"]
-                scan_result = self.virus_scanner.scan_file(application_file.file)
-
-                if scan_result != ScanResult.CLEAN:
-                    raise LicenceSubmissionError("Virus scanning failed")
-
-                apto_response = self.pdf_provider.flatten_pdf(application=self.application.files["application_upload"])
-
-                if apto_response:
-                    # TODO if we get a response from apto should we scan before upload,
-                    #  this file won't have been scanned only the one we sent to apto
-                    application_document = self._upload_application_form(
-                        application_file=SimpleUploadedFile(
-                            name=application_file.name,
-                            content=apto_response[0],
-                            content_type=application_file.content_type,
-                        ),
-                        scan_result=scan_result,
-                    )
-                else:
-                    # TODO in this case we will have already scanned the file
-                    application_document = self._upload_application_form(
-                        application_file=self.application.files["application_upload"],
-                        scan_result=scan_result,
-                    )
+                application_document = self._process_variable_fee_customisation_application_form_upload_document()
 
             else:
                 application_document = self._upload_application_form(
@@ -106,8 +83,10 @@ class ApplicationSubmission:
 
             supporting_documents = self._upload_supporting_documents()
 
-            fee = self._get_customisation_fee_pence(apto_response)
+            fee = self._get_customisation_fee_pence(self.pdf_provider_response)
 
+            # TODO the state written for this object is different if the apto call has been successful or not,
+            #  we also need to write the json or pdf portion somewhere.
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
                 application_document=application_document,
@@ -119,6 +98,35 @@ class ApplicationSubmission:
         except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
+
+    # TODO naming...
+    def _process_variable_fee_customisation_application_form_upload_document(self) -> SupportingDocument:
+        application_file = self.application.files["application_upload"]
+        scan_result = self.virus_scanner.scan_file(application_file.file)
+
+        if scan_result != ScanResult.CLEAN:
+            raise LicenceSubmissionError("Virus scanning failed")
+
+        self.pdf_provider_response = self.pdf_provider.flatten_pdf(application=application_file)
+
+        if self.pdf_provider_response:
+            # TODO if we get a response from apto should we scan before upload,
+            #  this file won't have been scanned only the one we sent to apto
+            application_document = self._upload_application_form(
+                application_file=SimpleUploadedFile(
+                    name=application_file.name,
+                    content=self.pdf_provider_response[0],
+                    content_type=application_file.content_type,
+                ),
+                scan_result=scan_result,
+            )
+        else:
+            # TODO in this case we will have already scanned the file
+            application_document = self._upload_application_form(
+                application_file=self.application.files["application_upload"],
+                scan_result=scan_result,
+            )
+        return application_document
 
     def _upload_application_form(self, application_file, scan_result: ScanResult | None = None) -> SupportingDocument:
         application_document = self._create_application_document(application_file)
