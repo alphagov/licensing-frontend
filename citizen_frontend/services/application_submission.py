@@ -3,6 +3,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
+from io import BytesIO
 
 from common.enums.countries import Countries
 from common.models.authority import Authority
@@ -63,9 +64,9 @@ class ApplicationSubmission:
         self.licence_application_repository = LicenceApplicationRepository()
         self.virus_scanner = VirusScanner()
         self.pdf_provider = get_pdf_provider()
-        self.pdf_provider_response = None
+        self.pdf_provider_response: tuple[BytesIO, dict] | None = None
         self.application_data_status = ApplicationStatus()
-        self.application_data = ""
+        self.application_data: str = ""
 
     def submit(self) -> str:
         try:
@@ -236,12 +237,12 @@ class ApplicationSubmission:
     def _set_holidays(self):
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
 
-    def _get_customisation_fee_pence(self) -> int | None:
+    def _get_customisation_fee_pence(self) -> int:
         if self.pdf_provider_response and self.application.customisation.is_variable_fee:
             try:
                 logger.info("Attempting to extract fee from PDF provider response.")
                 return self.pdf_provider_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
-            except KeyError, ValueError:
+            except KeyError, TypeError:
                 logger.warning("PDF provider response did not contain fee details.")
                 return 0
 
