@@ -60,7 +60,7 @@ class MockAPTOPdfProvider(PdfProvider):
             return None
 
         with open(
-            "citizen_frontend/tests/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
+            "citizen_frontend/services/resources/temporary-event-notice-parsed-pdf.txt", encoding="utf-8"
         ) as response_body:
             body = response_body.read()
 

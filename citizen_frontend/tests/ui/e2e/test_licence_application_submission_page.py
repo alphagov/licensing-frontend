@@ -138,6 +138,11 @@ def test_email_fields_show_error_email_do_not_match(page: Page):
     [
         (f"{BASE_URL}/apply-for-a-licence/temporary-event-notice/york/apply-1/form", "Pay the licence fee", True),
         (f"{BASE_URL}/apply-for-a-licence/premises-licence/portsmouth/change-7/form", "Thank you", False),
+        (
+            f"{BASE_URL}/apply-for-a-licence/animal-boarding-establishment-licence/trafford/renew-1/form",
+            "Pay the licence fee",
+            True,
+        ),
     ],
 )
 def test_form_submission_redirect_to_correct_page_with_correct_heading(
