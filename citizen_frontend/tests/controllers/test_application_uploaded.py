@@ -13,6 +13,8 @@ from conftest import (
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
 
+from citizen_frontend.exceptions import DepartmentError
+
 
 @pytest.fixture
 def mock_application_repo(mocker):
@@ -144,3 +146,21 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
         TEST_LICENCE_APPLICATION.service.interaction_id,
         TEST_LICENCE_APPLICATION.service.interaction_sub_id,
     )
+
+
+def test_application_uploaded_throws_404_when_department_errors(session_client, mock_get_details, mock_get_department):
+    application = deepcopy(TEST_LICENCE_APPLICATION)
+    application.required_payment_amount = None
+
+    mock_get_details.return_value = (
+        application,
+        TEST_LICENCE,
+        TEST_AUTHORITY,
+        TEST_INTERACTION,
+        TEST_CUSTOMISATION_NO_FEE,
+    )
+    mock_get_department.side_effect = DepartmentError("Database error when fetching department details")
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 404
