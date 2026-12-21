@@ -24,6 +24,7 @@ class PaymentService:
             payment_parameters = self.build_payment_parameters(
                 application, authority_payment_account, customisation, licence, payment_account
             )
+            logger.info("Creating new payment for application: %s", application.application_reference_number)
             return Payment.create_payment(
                 application_ref=application.application_reference_number,
                 amount=application.required_payment_amount,
@@ -43,6 +44,7 @@ class PaymentService:
     def get_payment_accounts(
         self, application: LicenceApplication, customisation: Customisation
     ) -> tuple[AuthorityPaymentAccount, PaymentAccount]:
+        logger.info("Fetching authority payment accounts")
         authority_payment_account: AuthorityPaymentAccount | None = (
             AuthorityPaymentAccount.get_authority_payment_account_by_authority(application.authority)
         )
@@ -59,6 +61,7 @@ class PaymentService:
                 f"{service.interaction_sub_id}"
             )
 
+        logger.info("Fetching matching payment account")
         payment_account: PaymentAccount | None = next(
             (account for account in (authority_payment_account.accounts or []) if account.name == payment_account_name),
             None,
@@ -78,6 +81,7 @@ class PaymentService:
         licence: Licence,
         payment_account,
     ) -> dict:
+        logger.info("Building payment parameters")
         provider_params = authority_payment_account.build_provider_params(payment_account)
         if not provider_params:
             raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
