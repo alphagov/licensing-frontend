@@ -13,7 +13,7 @@ from conftest import (
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
 
-from citizen_frontend.exceptions import DepartmentError
+from citizen_frontend.exceptions import DepartmentError, LicenceLookupError, PaymentServiceError
 
 
 @pytest.fixture
@@ -164,3 +164,29 @@ def test_application_uploaded_throws_404_when_department_errors(session_client, 
     response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
     assert response.status_code == 404
+
+
+def test_application_uploaded_throws_404_when_licence_lookup_errors(session_client, mock_get_details):
+    mock_get_details.side_effect = LicenceLookupError
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 404
+
+
+def test_application_uploaded_throws_500_when_payment_service_errors(
+    session_client, mock_get_details, mock_create_payment
+):
+    mock_get_details.return_value = (
+        TEST_LICENCE_APPLICATION,
+        TEST_LICENCE,
+        TEST_AUTHORITY,
+        TEST_INTERACTION,
+        TEST_CUSTOMISATION_FIXED_FEE,
+    )
+    mock_create_payment.side_effect = PaymentServiceError
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 500
+    assertTemplateUsed(response, "citizen_frontend/error.html")
