@@ -4,6 +4,8 @@ from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
@@ -11,6 +13,7 @@ from django.views.decorators.cache import never_cache
 
 import citizen_frontend.repository.interaction_customisation_repository as interaction_customisation_repository
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
+from citizen_frontend.exceptions import DepartmentError, LicenceLookupError, PaymentServiceError
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.payment_service import PaymentService
 
@@ -62,9 +65,21 @@ def application_uploaded(request):
         else:
             page_context = mock_provide_fee_context()
             return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", page_context)
-    except Exception as e:
-        logger.error(e)
-        raise Http404("Unable to create new payment") from e
+    except DepartmentError as e:
+        logger.exception(e)
+        raise Http404("Unable to get Authority department details") from e
+    # TODO do we want this to return 404 or find a way to allow the page to render without department info?
+    except LicenceLookupError as e:
+        logger.exception(e)
+        raise Http404("Licence, Authority, or Interaction not found") from e
+    except PaymentServiceError as e:
+        logger.exception("Unable to create new payment for licence")
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": e.user_message},
+            status=500,
+        )
 
 
 def get_details(application_ref):
@@ -118,7 +133,13 @@ def licence_submission_success_page(
 
 
 def get_department(customisation: Customisation):
-    return Department.get_department_by_id(customisation.department)
+    try:
+        department = Department.get_department_by_id(customisation.department)
+        return department
+    except ObjectDoesNotExist as e:
+        raise DepartmentError("Department not found") from e
+    except DatabaseError as e:
+        raise DepartmentError("Database error when fetching department details") from e
 
 
 def mock_provide_fee_context():

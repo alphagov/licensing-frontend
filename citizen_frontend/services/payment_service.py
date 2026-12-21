@@ -1,29 +1,44 @@
+import logging
+
 from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication, Service
 from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.db import DatabaseError
+
+from citizen_frontend.exceptions import PaymentServiceError
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 class PaymentService:
     def create_payment(
         self, licence: Licence, customisation: Customisation, application: LicenceApplication, callback_url
     ):
-        authority_payment_account, payment_account = self.get_payment_accounts(application, customisation)
-        payment_parameters = self.build_payment_parameters(
-            application, authority_payment_account, customisation, licence, payment_account
-        )
-        return Payment.create_payment(
-            application_ref=application.application_reference_number,
-            amount=application.required_payment_amount,
-            payment_account_id=application.authority,
-            payment_provider=authority_payment_account.payment_provider.title(),
-            payment_params=payment_parameters,
-            callback_url=callback_url,
-            send_test_payment=bool(authority_payment_account.send_test_payment),
-        )
+        try:
+            authority_payment_account, payment_account = self.get_payment_accounts(application, customisation)
+            payment_parameters = self.build_payment_parameters(
+                application, authority_payment_account, customisation, licence, payment_account
+            )
+            return Payment.create_payment(
+                application_ref=application.application_reference_number,
+                amount=application.required_payment_amount,
+                payment_account_id=application.authority,
+                payment_provider=authority_payment_account.payment_provider.title(),
+                payment_params=payment_parameters,
+                callback_url=callback_url,
+                send_test_payment=bool(authority_payment_account.send_test_payment),
+            )
+        except ValidationError as e:
+            raise PaymentServiceError("Validation error when creating new payment") from e
+        except DatabaseError as e:
+            raise PaymentServiceError("Database error when creating new payment") from e
+        except ObjectDoesNotExist as e:
+            raise PaymentServiceError(str(e)) from e
 
     def get_payment_accounts(
         self, application: LicenceApplication, customisation: Customisation
