@@ -89,7 +89,7 @@ def generate_application_form(
         return render(request, "citizen_frontend/licence_submission_page.html", context)
     except LicenceSubmissionError as e:
         logger.error("Failed to submit licence application")
-        logger.error(e)
+        logger.exception(e)
         return render(
             request=request,
             template_name="citizen_frontend/error.html",
@@ -97,7 +97,7 @@ def generate_application_form(
             status=500,
         )
     except Exception as e:
-        logger.error(e)
+        logger.exception(e)
         return render(
             request=request,
             template_name="citizen_frontend/error.html",
