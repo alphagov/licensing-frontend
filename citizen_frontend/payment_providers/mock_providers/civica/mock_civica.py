@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
 
-from citizen_frontend.payment_providers.forms.civica import CivicaRequestForm
+from citizen_frontend.payment_providers.civica.forms.civica_request import CivicaRequestForm
 from citizen_frontend.payment_providers.mock_providers.civica.mock_responses import (
     mock_failure_response,
     mock_goback_response,
