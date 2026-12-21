@@ -17,7 +17,7 @@ logger.setLevel(logging.INFO)
 class PdfGenerator:
     def __init__(self):
         self.pdf_provider = get_pdf_provider()
-        self.department = Department()
+        self.department = Department
 
     def handle_request(
         self, authority: Authority, licence: Licence, interaction: LicenceInteraction, customisation: Customisation
