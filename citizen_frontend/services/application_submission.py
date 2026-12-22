@@ -43,6 +43,9 @@ class Application:
 class ApplicationSubmission:
     def __init__(self, application):
         self.application = application
+        self.customisation = application.customisation
+        self.authority = application.authority
+        self.application_upload = application.files["application_upload"]
         self.upload_id = str(uuid.uuid4())
         self.supporting_document_files = {
             key: file for key, file in self.application.files.items() if key.startswith("supporting_document_")
@@ -53,9 +56,7 @@ class ApplicationSubmission:
             Countries.WALES.value: "england-and-wales",
             Countries.SCOTLAND.value: "scotland",
         }
-        self.country = (
-            self.application.authority.countries[0] if self.application.authority.countries else Countries.ENGLAND.value
-        )
+        self.country = self.authority.countries[0] if self.authority.countries else Countries.ENGLAND.value
         self.bank_holidays = BankHolidays()
         self.holidays = self._set_holidays()
         self.expected_processing_date = self._calculate_expected_processing_date()
@@ -71,13 +72,11 @@ class ApplicationSubmission:
         try:
             logger.info("Handling application submission")
 
-            if self.application.customisation.is_variable_fee:
+            if self.customisation.is_variable_fee:
                 application_document = self._process_variable_fee_customisation_application_form_upload()
 
             else:
-                application_document = self._upload_application_form(
-                    application_file=self.application.files["application_upload"]
-                )
+                application_document = self._upload_application_form(application_file=self.application_upload)
 
             supporting_documents = self._upload_supporting_documents()
 
@@ -99,13 +98,12 @@ class ApplicationSubmission:
 
     def _process_variable_fee_customisation_application_form_upload(self) -> SupportingDocument:
         logger.info("Processing variable fee customisation application")
-        application_file = self.application.files["application_upload"]
-        scan_result = self.virus_scanner.scan_file(application_file.file)
+        scan_result = self.virus_scanner.scan_file(self.application_upload.file)
 
         if scan_result != ScanResult.CLEAN:
             raise LicenceSubmissionError("Virus scanning failed")
 
-        self.pdf_provider_response = self.pdf_provider.flatten_pdf(application=application_file)
+        self.pdf_provider_response = self.pdf_provider.flatten_pdf(application=self.application_upload)
 
         self.application_data_status.process_attempt_count = 1
 
@@ -113,9 +111,9 @@ class ApplicationSubmission:
             try:
                 application_document = self._upload_application_form(
                     application_file=SimpleUploadedFile(
-                        name=application_file.name,
+                        name=self.application_upload.name,
                         content=self.pdf_provider_response[0],
-                        content_type=application_file.content_type,
+                        content_type=self.application_upload.content_type,
                     ),
                 )
                 self.application_data_status.is_data_available = True
@@ -125,12 +123,12 @@ class ApplicationSubmission:
                 logger.critical(e.args)
                 logger.critical("Received a virus from APTO call")
                 application_document = self._upload_application_form(
-                    application_file=self.application.files["application_upload"],
+                    application_file=self.application_upload,
                     scan_result=scan_result,
                 )
         else:
             application_document = self._upload_application_form(
-                application_file=self.application.files["application_upload"],
+                application_file=self.application_upload,
                 scan_result=scan_result,
             )
         return application_document
@@ -167,14 +165,12 @@ class ApplicationSubmission:
         if not self.application.are_supporting_documents_online:
             return [
                 SupportingDocument(definition=supporting_document_definition)
-                for supporting_document_definition in self.application.customisation.supporting_document_definitions
+                for supporting_document_definition in self.customisation.supporting_document_definitions
             ]
 
         supporting_document_entries = []
 
-        for index, supporting_document_definition in enumerate(
-            self.application.customisation.supporting_document_definitions
-        ):
+        for index, supporting_document_definition in enumerate(self.customisation.supporting_document_definitions):
             file = self.supporting_document_files.get("supporting_document_" + str(index))
             if file:
                 entry = SupportingDocument(
@@ -205,13 +201,11 @@ class ApplicationSubmission:
     ) -> datetime.date:
 
         processing_days = (
-            self.application.customisation.number_of_days_to_process
-            if self.application.customisation.number_of_days_to_process
-            else 30
+            self.customisation.number_of_days_to_process if self.customisation.number_of_days_to_process else 30
         )
         expected_date = timezone.now().date()
 
-        if not self.application.customisation.is_processing_days_working_days:
+        if not self.customisation.is_processing_days_working_days:
             return expected_date + datetime.timedelta(days=processing_days)
 
         start_day = datetime.date.weekday(expected_date)
@@ -237,7 +231,7 @@ class ApplicationSubmission:
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
 
     def _get_customisation_fee_pence(self) -> int:
-        if self.pdf_provider_response and self.application.customisation.is_variable_fee:
+        if self.pdf_provider_response and self.customisation.is_variable_fee:
             try:
                 logger.info("Attempting to extract fee from PDF provider response.")
                 return self.pdf_provider_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
@@ -245,12 +239,9 @@ class ApplicationSubmission:
                 logger.warning("PDF provider response did not contain fee details.")
                 return 0
 
-        has_fixed_fee_amount = (
-            self.application.customisation.fixed_fee_amount
-            and self.application.customisation.fixed_fee_amount.pence > 0
-        )
+        has_fixed_fee_amount = self.customisation.fixed_fee_amount and self.customisation.fixed_fee_amount.pence > 0
 
         if has_fixed_fee_amount:
-            return self.application.customisation.fixed_fee_amount.pence
+            return self.customisation.fixed_fee_amount.pence
 
         return 0

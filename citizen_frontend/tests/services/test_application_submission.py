@@ -411,10 +411,10 @@ def test_get_application_fee_pence_free_customisation_returns_0(simple_applicati
 def test_get_customisation_fee_pence_fixed_fee_customisation_returns_fixed_fee_amount_pence(
     simple_application_submission,
 ):
-    simple_application_submission.application.customisation = TEST_CUSTOMISATION_FIXED_FEE
+    simple_application_submission.customisation = TEST_CUSTOMISATION_FIXED_FEE
     assert (
         simple_application_submission._get_customisation_fee_pence()
-        == simple_application_submission.application.customisation.fixed_fee_amount.pence
+        == simple_application_submission.customisation.fixed_fee_amount.pence
     )
 
 
