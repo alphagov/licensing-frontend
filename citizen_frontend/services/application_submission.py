@@ -71,10 +71,8 @@ class ApplicationSubmission:
         try:
             logger.info("Handling application submission")
 
-            # TODO do we just attempt to flatten on every submission?
-            #  A call is being made in the scheduled jobs to this anyway...
             if self.application.customisation.is_variable_fee:
-                application_document = self._process_variable_fee_customisation_application_form_upload_document()
+                application_document = self._process_variable_fee_customisation_application_form_upload()
 
             else:
                 application_document = self._upload_application_form(
@@ -99,8 +97,8 @@ class ApplicationSubmission:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
 
-    # TODO naming...
-    def _process_variable_fee_customisation_application_form_upload_document(self) -> SupportingDocument:
+    def _process_variable_fee_customisation_application_form_upload(self) -> SupportingDocument:
+        logger.info("Processing variable fee customisation application")
         application_file = self.application.files["application_upload"]
         scan_result = self.virus_scanner.scan_file(application_file.file)
 
@@ -112,22 +110,25 @@ class ApplicationSubmission:
         self.application_data_status.process_attempt_count = 1
 
         if self.pdf_provider_response:
-            # TODO if we get a response from apto should we scan before upload?,
-            #  this file won't have been scanned only the one we sent to apto
-            application_document = self._upload_application_form(
-                application_file=SimpleUploadedFile(
-                    name=application_file.name,
-                    content=self.pdf_provider_response[0],
-                    content_type=application_file.content_type,
-                ),
-                scan_result=scan_result,
-            )
-            # TODO may have to remove scan_result here,
-            #  on scan failure here what do we do and log,
-            #  the virus hasn't come from the user file but an issue on pdf provider side...
-            self.application_data_status.is_data_available = True
-            self.application_data_status.is_processed = True
-            self.application_data = json.dumps(self.pdf_provider_response[1])
+            try:
+                self.application_data_status.is_data_available = True
+                self.application_data_status.is_processed = True
+                application_document = self._upload_application_form(
+                    application_file=SimpleUploadedFile(
+                        name=application_file.name,
+                        content=self.pdf_provider_response[0],
+                        content_type=application_file.content_type,
+                    ),
+                )
+
+                self.application_data = json.dumps(self.pdf_provider_response[1])
+            except LicenceSubmissionError as e:
+                logger.critical(e.args)
+                logger.critical("Received a virus from APTO call")
+                application_document = self._upload_application_form(
+                    application_file=self.application.files["application_upload"],
+                    scan_result=scan_result,
+                )
         else:
             application_document = self._upload_application_form(
                 application_file=self.application.files["application_upload"],

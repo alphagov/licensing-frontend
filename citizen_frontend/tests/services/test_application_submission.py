@@ -25,10 +25,19 @@ from citizen_frontend.exceptions import (
     LicenceSubmissionError,
 )
 from citizen_frontend.services.application_submission import Application, ApplicationSubmission
+from citizen_frontend.services.pdf_generation.mock_apto_provider import MockAPTOPdfProvider
 
 
 def create_test_upload_file():
     return SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
+
+
+def create_apto_upload_file():
+    return SimpleUploadedFile(
+        name="application.pdf",
+        content_type="application/pdf",
+        content=MockAPTOPdfProvider().flatten_pdf(create_test_upload_file())[0],
+    )
 
 
 @pytest.fixture
@@ -84,15 +93,14 @@ def variable_customisation_application_submission(mock_application, mock_uuid, m
     yield service
 
 
-def test_submission_of_a_variable_fee_customisation_when_pdf_provider_has_response(
+def test_submission_of_a_variable_fee_customisation_when_pdf_provider_has_clean_response(
     variable_customisation_application_submission, mock_uuid, mock_s3_client
 ):
     variable_customisation_application_submission.virus_scanner.scan_file.return_value = ScanResult.CLEAN
 
     variable_customisation_application_submission.submit()
 
-    # TODO this may become twice, once for the original file, once for the flattened file
-    variable_customisation_application_submission.virus_scanner.scan_file.assert_called_once()
+    assert variable_customisation_application_submission.virus_scanner.scan_file.call_count == 2
 
     variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_called()
     assert variable_customisation_application_submission.application_data_status.is_data_available
@@ -107,6 +115,34 @@ def test_submission_of_a_variable_fee_customisation_when_pdf_provider_has_respon
         Key=f"{TEST_UUID}/application.pdf",
     )
     assert file["Body"].read() == variable_customisation_application_submission.pdf_provider_response[0]
+
+    variable_customisation_application_submission._get_customisation_fee_pence.assert_called_once()
+    variable_customisation_application_submission.licence_application_repository.create_new_licence_application.assert_called()
+
+
+def test_submission_of_variable_fee_customisation_when_pdf_provider_has_infected_response(
+    variable_customisation_application_submission, mock_uuid, mock_s3_client
+):
+    variable_customisation_application_submission.virus_scanner.scan_file.side_effect = [
+        ScanResult.CLEAN,
+        LicenceSubmissionError("Virus found"),
+    ]
+
+    variable_customisation_application_submission.submit()
+
+    assert variable_customisation_application_submission.virus_scanner.scan_file.call_count == 2
+
+    variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_called()
+    assert variable_customisation_application_submission.application_data_status.is_data_available
+    assert variable_customisation_application_submission.application_data_status.is_processed
+    assert variable_customisation_application_submission.application_data_status.process_attempt_count == 1
+    assert variable_customisation_application_submission.application_data == ""
+
+    file = mock_s3_client.get_object(
+        Bucket="test-bucket",
+        Key=f"{TEST_UUID}/application.pdf",
+    )
+    assert file["Body"].read() == MOCK_PDF_CONTENT
 
     variable_customisation_application_submission._get_customisation_fee_pence.assert_called_once()
     variable_customisation_application_submission.licence_application_repository.create_new_licence_application.assert_called()
