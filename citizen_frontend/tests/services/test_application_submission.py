@@ -25,19 +25,10 @@ from citizen_frontend.exceptions import (
     LicenceSubmissionError,
 )
 from citizen_frontend.services.application_submission import Application, ApplicationSubmission
-from citizen_frontend.services.pdf_generation.mock_apto_provider import MockAPTOPdfProvider
 
 
 def create_test_upload_file():
     return SimpleUploadedFile(name="application.pdf", content_type="application/pdf", content=MOCK_PDF_CONTENT)
-
-
-def create_apto_upload_file():
-    return SimpleUploadedFile(
-        name="application.pdf",
-        content_type="application/pdf",
-        content=MockAPTOPdfProvider().flatten_pdf(create_test_upload_file())[0],
-    )
 
 
 @pytest.fixture
