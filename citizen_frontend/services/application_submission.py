@@ -73,7 +73,7 @@ class ApplicationSubmission:
             logger.info("Handling application submission")
 
             if self.customisation.is_variable_fee:
-                application_document = self._process_variable_fee_customisation_application_form_upload()
+                application_document = self._process_application_form_upload()
 
             else:
                 application_document = self._upload_application_form(application_file=self.application_upload)
@@ -96,7 +96,7 @@ class ApplicationSubmission:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
 
-    def _process_variable_fee_customisation_application_form_upload(self) -> SupportingDocument:
+    def _process_application_form_upload(self) -> SupportingDocument:
         logger.info("Processing variable fee customisation application")
         scan_result = self.virus_scanner.scan_file(self.application_upload.file)
 
