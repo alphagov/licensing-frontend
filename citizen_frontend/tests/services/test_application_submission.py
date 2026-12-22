@@ -133,8 +133,8 @@ def test_submission_of_variable_fee_customisation_when_pdf_provider_has_infected
     assert variable_customisation_application_submission.virus_scanner.scan_file.call_count == 2
 
     variable_customisation_application_submission.pdf_provider.flatten_pdf.assert_called()
-    assert variable_customisation_application_submission.application_data_status.is_data_available
-    assert variable_customisation_application_submission.application_data_status.is_processed
+    assert not variable_customisation_application_submission.application_data_status.is_data_available
+    assert not variable_customisation_application_submission.application_data_status.is_processed
     assert variable_customisation_application_submission.application_data_status.process_attempt_count == 1
     assert variable_customisation_application_submission.application_data == ""
 

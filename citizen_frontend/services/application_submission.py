@@ -111,8 +111,6 @@ class ApplicationSubmission:
 
         if self.pdf_provider_response:
             try:
-                self.application_data_status.is_data_available = True
-                self.application_data_status.is_processed = True
                 application_document = self._upload_application_form(
                     application_file=SimpleUploadedFile(
                         name=application_file.name,
@@ -120,7 +118,8 @@ class ApplicationSubmission:
                         content_type=application_file.content_type,
                     ),
                 )
-
+                self.application_data_status.is_data_available = True
+                self.application_data_status.is_processed = True
                 self.application_data = json.dumps(self.pdf_provider_response[1])
             except LicenceSubmissionError as e:
                 logger.critical(e.args)
