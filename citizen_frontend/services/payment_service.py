@@ -6,7 +6,7 @@ from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication, Service
 from common.models.payment import Payment
 from common.models.shared_models import PaymentAccount
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 
 from citizen_frontend.exceptions import PaymentServiceError
@@ -38,8 +38,6 @@ class PaymentService:
             raise PaymentServiceError("Validation error when creating new payment") from e
         except DatabaseError as e:
             raise PaymentServiceError("Database error when creating new payment") from e
-        except ObjectDoesNotExist as e:
-            raise PaymentServiceError(str(e)) from e
 
     def get_payment_accounts(
         self, application: LicenceApplication, customisation: Customisation
@@ -48,13 +46,13 @@ class PaymentService:
         authority_payment_account: AuthorityPaymentAccount | None = (
             AuthorityPaymentAccount.get_authority_payment_account_by_authority(application.authority)
         )
-        if not authority_payment_account:
-            raise ObjectDoesNotExist(f"No Authority Payment Account found for {application.authority}")
+        if not authority_payment_account or not authority_payment_account.accounts:
+            raise PaymentServiceError(f"No Authority Payment Account found for {application.authority}")
 
         payment_account_name = customisation.payment_account
         if not payment_account_name:
-            service: Service | None = application.service
-            raise ObjectDoesNotExist(
+            service: Service = application.service
+            raise PaymentServiceError(
                 f"No Payment Account has been set for interaction "
                 f"{service.licence_code}, "
                 f"{service.interaction_id}, "
@@ -63,11 +61,11 @@ class PaymentService:
 
         logger.info("Fetching matching payment account")
         payment_account: PaymentAccount | None = next(
-            (account for account in (authority_payment_account.accounts or []) if account.name == payment_account_name),
+            (account for account in authority_payment_account.accounts if account.name == payment_account_name),
             None,
         )
         if not payment_account:
-            raise ObjectDoesNotExist(
+            raise PaymentServiceError(
                 f"No Payment Account named {payment_account_name} for authority: {application.authority}"
             )
 
@@ -84,9 +82,9 @@ class PaymentService:
         logger.info("Building payment parameters")
         provider_params = authority_payment_account.build_provider_params(payment_account)
         if not provider_params:
-            raise ValueError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
+            raise PaymentServiceError(f"Unsupported payment provider: {authority_payment_account.payment_provider}")
 
-        service: Service | None = application.service
+        service: Service = application.service
         description = (
             f"{licence.name} ({service.licence_code}-{service.interaction_id:02d}-{service.interaction_sub_id:02d})"
         )
