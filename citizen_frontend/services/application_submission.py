@@ -2,14 +2,10 @@ import datetime
 import json
 import logging
 import uuid
-from dataclasses import dataclass
 from io import BytesIO
 
 from common.enums.countries import Countries
-from common.models.authority import Authority
-from common.models.interaction_customisation import Customisation
-from common.models.licence import Licence, LicenceInteraction
-from common.models.licence_application import ApplicationStatus, LicenceApplication, SupportingDocument
+from common.models.licence_application import Application, ApplicationStatus, LicenceApplication, SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from common.services.virus_scanner import ScanResult, VirusScanner
 from django.core.exceptions import ValidationError
@@ -29,20 +25,9 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-@dataclass
-class Application:
-    files: dict[str, SimpleUploadedFile]
-    email: str
-    authority: Authority
-    licence: Licence
-    customisation: Customisation
-    interaction: LicenceInteraction
-    are_supporting_documents_online: bool
-
-
 class ApplicationSubmission:
     def __init__(self, application):
-        self.application = application
+        self.application: Application = application
         self.customisation = application.customisation
         self.authority = application.authority
         self.application_upload = application.files["application_upload"]
