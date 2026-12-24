@@ -102,6 +102,7 @@ def test_application_uploaded_returns_prepayment_page_when_required_payment_amou
 
 def test_get_details_calls_correct_repository_to_get_application_from_id(
     session_client,
+    mock_get_authority_payment_account_by_authority,
     mock_application_repo,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
@@ -115,6 +116,7 @@ def test_get_details_calls_correct_repository_to_get_application_from_id(
 def test_get_details_calls_licence_look_up_service_with_correct_args(
     session_client,
     mock_application_repo,
+    mock_get_authority_payment_account_by_authority,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
@@ -135,6 +137,7 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
     mock_application_repo,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
+    mock_get_authority_payment_account_by_authority,
 ):
     mock_application_repo.get_application_from_id.return_value = TEST_LICENCE_APPLICATION
 
@@ -148,7 +151,7 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
     )
 
 
-def test_application_uploaded_throws_404_when_department_errors(session_client, mock_get_details, mock_get_department):
+def test_application_uploaded_throws_500_when_department_errors(session_client, mock_get_details, mock_get_department):
     application = deepcopy(TEST_LICENCE_APPLICATION)
     application.required_payment_amount = None
 
@@ -163,7 +166,7 @@ def test_application_uploaded_throws_404_when_department_errors(session_client, 
 
     response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
-    assert response.status_code == 404
+    assert response.status_code == 500
 
 
 def test_application_uploaded_throws_404_when_licence_lookup_errors(session_client, mock_get_details):

@@ -65,9 +65,12 @@ def application_uploaded(request):
             return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", page_context)
     except DepartmentError as e:
         logger.exception(e)
-        raise Http404("Unable to get Authority department details") from e
-    # TODO do we want this to return 404 or find a way to allow the page to render without department info?
-    #  Currently unhandled, throws 500.
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": "An issue occurred while processing your application."},
+            status=500,
+        )
     except LicenceLookupError as e:
         logger.exception(e)
         raise Http404("Licence, Authority, or Interaction not found") from e
