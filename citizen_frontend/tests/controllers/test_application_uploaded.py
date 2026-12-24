@@ -13,6 +13,8 @@ from conftest import (
 from django.urls import reverse
 from pytest_django.asserts import assertTemplateUsed
 
+from citizen_frontend.exceptions import DepartmentError, LicenceLookupError, PaymentServiceError
+
 
 @pytest.fixture
 def mock_application_repo(mocker):
@@ -83,7 +85,7 @@ def test_application_uploaded_returns_provide_fee_page_when_payment_required_but
 
 
 def test_application_uploaded_returns_prepayment_page_when_required_payment_amount_provided(
-    session_client, mock_get_details
+    session_client, mock_get_details, mock_create_payment
 ):
     mock_get_details.return_value = (
         TEST_LICENCE_APPLICATION,
@@ -92,7 +94,6 @@ def test_application_uploaded_returns_prepayment_page_when_required_payment_amou
         TEST_INTERACTION,
         TEST_CUSTOMISATION_FIXED_FEE,
     )
-
     response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
 
     assert response.status_code == 200
@@ -101,6 +102,7 @@ def test_application_uploaded_returns_prepayment_page_when_required_payment_amou
 
 def test_get_details_calls_correct_repository_to_get_application_from_id(
     session_client,
+    mock_get_authority_payment_account_by_authority,
     mock_application_repo,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
@@ -114,6 +116,7 @@ def test_get_details_calls_correct_repository_to_get_application_from_id(
 def test_get_details_calls_licence_look_up_service_with_correct_args(
     session_client,
     mock_application_repo,
+    mock_get_authority_payment_account_by_authority,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
 ):
@@ -134,6 +137,7 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
     mock_application_repo,
     mock_get_licence_interaction_context,
     mock_find_published_customisation_with_fixed_fee,
+    mock_get_authority_payment_account_by_authority,
 ):
     mock_application_repo.get_application_from_id.return_value = TEST_LICENCE_APPLICATION
 
@@ -145,3 +149,47 @@ def test_get_details_calls_interaction_customisation_repository_with_correct_arg
         TEST_LICENCE_APPLICATION.service.interaction_id,
         TEST_LICENCE_APPLICATION.service.interaction_sub_id,
     )
+
+
+def test_application_uploaded_throws_500_when_department_errors(session_client, mock_get_details, mock_get_department):
+    application = deepcopy(TEST_LICENCE_APPLICATION)
+    application.required_payment_amount = None
+
+    mock_get_details.return_value = (
+        application,
+        TEST_LICENCE,
+        TEST_AUTHORITY,
+        TEST_INTERACTION,
+        TEST_CUSTOMISATION_NO_FEE,
+    )
+    mock_get_department.side_effect = DepartmentError("Database error when fetching department details")
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 500
+
+
+def test_application_uploaded_throws_404_when_licence_lookup_errors(session_client, mock_get_details):
+    mock_get_details.side_effect = LicenceLookupError
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 404
+
+
+def test_application_uploaded_throws_500_when_payment_service_errors(
+    session_client, mock_get_details, mock_create_payment
+):
+    mock_get_details.return_value = (
+        TEST_LICENCE_APPLICATION,
+        TEST_LICENCE,
+        TEST_AUTHORITY,
+        TEST_INTERACTION,
+        TEST_CUSTOMISATION_FIXED_FEE,
+    )
+    mock_create_payment.side_effect = PaymentServiceError
+
+    response = session_client.get(reverse("application_uploaded", query={"id": "ApplicationRef1"}))
+
+    assert response.status_code == 500
+    assertTemplateUsed(response, "citizen_frontend/error.html")

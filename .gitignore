@@ -223,3 +223,6 @@ nohup.out
 staticfiles/
 
 .DS_Store
+
+#Claude
+.claude/

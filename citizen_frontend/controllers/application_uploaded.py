@@ -1,45 +1,87 @@
-from common.models.authority import Authority
+import logging
+
+from common.models.department import Department
 from common.models.interaction_customisation import Customisation
 from common.models.licence import Licence
 from common.models.licence_application import LicenceApplication
-from common.models.payment import Payment
-from common.models.shared_models import PaymentAmount
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError
 from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 import citizen_frontend.repository.interaction_customisation_repository as interaction_customisation_repository
 import citizen_frontend.services.licence_lookup_service as licence_lookup_service
-from citizen_frontend.repository.department_repository import DepartmentRepository
+from citizen_frontend.exceptions import DepartmentError, LicenceLookupError, PaymentServiceError
 from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
+from citizen_frontend.services.payment_service import PaymentService
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 @never_cache
 def application_uploaded(request):
+    try:
+        application_ref = request.GET.get("id")
 
-    application_ref = request.GET.get("id")
+        if application_ref is None:
+            logger.error("No application id found")
+            raise Http404("No application reference number found")
 
-    if application_ref is None:
-        raise Http404("No application id provided")
+        application_refs = request.session.get("applicationReferenceNumbers", [])
+        if application_ref not in application_refs:
+            logger.error("Application id not in session")
+            raise Http404("Application reference number not found in session")
 
-    application_refs = request.session.get("applicationReferenceNumbers", [])
-    if application_ref not in application_refs:
-        raise Http404("Application id not in session")
+        application, licence, authority, interaction, customisation = get_details(application_ref)
+        if customisation is None:
+            logger.error("Customisation could not be found")
+            raise Http404("Customisation could not be found")
 
-    application, licence, authority, interaction, customisation = get_details(application_ref)
-    if customisation is None:
-        raise Http404("No customisation found")
+        if not customisation.is_fee_required:
+            page_context = licence_submission_success_page(application, licence, authority, customisation)
+            return render(request, "citizen_frontend/licence_submission_success_page.html", page_context)
 
-    if customisation.is_fee_required:
         if application.required_payment_amount and application.required_payment_amount.pence > 0:
-            context = mock_prepayment_context()
-            return render(request, "citizen_frontend/licence_application_prepayment_page.html", context)
+            callback_url = request.build_absolute_uri(
+                reverse("payment_licence_callback", query={"id": application.application_reference_number})
+            )
+            payment = PaymentService().create_payment(licence, customisation, application, callback_url)
+            return render(
+                request,
+                "citizen_frontend/licence_application_prepayment_page.html",
+                context={
+                    "licence_name": licence.name,
+                    "authority": authority,
+                    "payment": payment,
+                    "published_customisation": customisation,
+                    "step": "3",
+                },
+            )
         else:
-            context = mock_provide_fee_context()
-            return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", context)
-    else:
-        context = licence_submission_success_page(application, licence, authority, customisation)
-        return render(request, "citizen_frontend/licence_submission_success_page.html", context)
+            page_context = mock_provide_fee_context()
+            return render(request, "citizen_frontend/licence_application_provide_fee_amount_page.html", page_context)
+    except DepartmentError as e:
+        logger.exception(e)
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": "An issue occurred while processing your application."},
+            status=500,
+        )
+    except LicenceLookupError as e:
+        logger.exception(e)
+        raise Http404("Licence, Authority, or Interaction not found") from e
+    except PaymentServiceError:
+        logger.exception("Unable to create new payment for licence")
+        return render(
+            request=request,
+            template_name="citizen_frontend/error.html",
+            context={"message": "Unable to create new payment for licence"},
+            status=500,
+        )
 
 
 def get_details(application_ref):
@@ -63,7 +105,7 @@ def get_details(application_ref):
 def licence_submission_success_page(
     application: LicenceApplication, licence: Licence, authority, customisation: Customisation
 ):
-    has_supporting_documents = customisation.supporting_document_definitions
+    has_supporting_documents = True if customisation.supporting_document_definitions else False
     all_supporting_documents_required = (
         has_supporting_documents and customisation.all_supporting_documents_are_mandatory
     )
@@ -93,54 +135,14 @@ def licence_submission_success_page(
 
 
 def get_department(customisation: Customisation):
-    department_repo = DepartmentRepository()
-    department = department_repo.get_department_by_id(customisation.department)
-    return department
+    try:
+        department = Department.get_department_by_id(customisation.department)
+        return department
+    except ObjectDoesNotExist as e:
+        raise DepartmentError("Department not found") from e
+    except DatabaseError as e:
+        raise DepartmentError("Database error when fetching department details") from e
 
 
 def mock_provide_fee_context():
     pass
-
-
-def mock_prepayment_context():
-    authority = Authority(name="Test Authority", full_name="Test Authority Full Name")
-    payment = Payment(amount=PaymentAmount(pence=500), payment_provider="WorldPay")
-    published_customisation = Customisation(is_fee_required=True)
-
-    return {
-        "licence_name": "Test Licence",
-        "authority": authority,
-        "payment": payment,
-        "published_customisation": published_customisation,
-        "step": "3",
-    }
-
-
-# def mock_no_fee_context_for_local_render():
-#     authority = Authority(name="Test Authority", full_name="Test Authority Full Name")
-#     customisation = Customisation(
-#         is_fee_required=False,
-#         number_of_days_to_process=3,
-#     )
-#     application = LicenceApplication(
-#         applicant_email="test@email.com",
-#         application_reference_number="TestApplicationRef",
-#         authority=authority.full_name,
-#         has_supporting_documents_online=True,
-#         expected_processing_date=now() + timedelta(days=7),
-#         has_tacit_consent=True,
-#     )
-#     licence = Licence(name="Test Licence")
-#     department = Department(
-#         authority_slug="test-authority",
-#         name="Test Department",
-#         helpline_phone_number="01234 567 890",
-#         helpline_email_address="department@email.com",
-#         address_line_1="A building",
-#         address_line_2="A street",
-#         address_line_3="A line three",
-#         address_line_4="London",
-#         postcode="A12 21A",
-#         notification_email_address="notify@email.com",
-#         default_privacy_notice_url="test-privacy-notice-url"
-#     )

@@ -10,6 +10,7 @@ from conftest import (
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
 )
+from django.urls import reverse
 
 
 @pytest.fixture(autouse=True)
@@ -18,8 +19,8 @@ def setup_success_page(session_client, mock_get_department):
 
 
 @pytest.fixture
-def test_uploaded_success_url(live_server):
-    return f"{live_server.url}/apply-for-a-licence/uploaded?id=ApplicationRef1"
+def test_uploaded_success_url():
+    return reverse("application_uploaded", query={"id": "ApplicationRef1"})
 
 
 @pytest.fixture
@@ -98,7 +99,7 @@ def test_page_has_notified_authority(get_dom_parser, test_uploaded_success_url, 
     dom = get_dom_parser(test_uploaded_success_url)
     what_next_text = dom.get_by_test_id("what-next").get_text()
 
-    assert TEST_LICENCE_APPLICATION.authority in what_next_text
+    assert TEST_AUTHORITY.full_name in what_next_text
 
 
 def test_page_references_online_supporting_documents_when_all_are_required(
@@ -222,7 +223,7 @@ def test_page_has_instructions_for_posting_supporting_documents_when_not_provide
     dom = get_dom_parser(test_uploaded_success_url)
     what_next_text = dom.get_by_test_id("what-next").get_text()
 
-    assert application_with_posted_docs.authority in what_next_text
+    assert TEST_AUTHORITY.full_name in what_next_text
     assert "You must now send in any supporting documentation to the address below." in what_next_text
 
 

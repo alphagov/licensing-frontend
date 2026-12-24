@@ -1,10 +1,11 @@
 import pytest
 from conftest import TEST_AUTHORITY, TEST_CUSTOMISATION_FIXED_FEE, TEST_DEPARTMENT, TEST_LICENCE
+from django.urls import reverse
 
 
 @pytest.fixture
-def test_licence_application_cancelled_page_url(live_server):
-    return f"{live_server.url}/apply-for-a-licence/payment/licenceCallback?id=gds-test-1816200"
+def test_licence_application_cancelled_page_url():
+    return reverse("payment_licence_callback", query={"id": "gds-test-1816200"})
 
 
 @pytest.fixture

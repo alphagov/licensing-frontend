@@ -10,15 +10,17 @@ from bs4 import BeautifulSoup
 from bson import ObjectId
 from common.enums.countries import Countries
 from common.enums.interaction_id_codes import InteractionIdCodes
+from common.enums.payment_providers import PaymentProviders
 from common.enums.payment_status import PaymentStatuses
 from common.enums.virus_check_status import VirusCheckStatus
 from common.models.authority import Authority, ContactInformation, LicenceDetail
+from common.models.authority_payment_account import AuthorityPaymentAccount
 from common.models.department import Department
 from common.models.interaction_customisation import Customisation, InteractionCustomisation
 from common.models.licence import AdministrativeArea, Licence, LicenceForm, LicenceInteraction
 from common.models.licence_application import ApplicationStatus, LicenceApplication, Service, SupportingDocument
 from common.models.payment import Payment, PaymentStatus
-from common.models.shared_models import PaymentAmount, SupportingDocumentDefinition
+from common.models.shared_models import PaymentAccount, PaymentAmount, SupportingDocumentDefinition
 from common.services.virus_scanner import VirusScanner
 from django.urls import reverse
 from django.utils import timezone
@@ -49,6 +51,9 @@ TEST_INTERACTION_SUB_ID_INT = 2
 TEST_INTERACTION_ID = 14
 TEST_LICENCE_CODE = "1234-5-6"
 TEST_SNAC_CODE = "SNAC"
+TEST_UUID = UUID("f47ac10b-58cc-4372-a567-0e02b2c3d479")
+TEST_OBJECT_ID = ObjectId("50c8520393867870cb0d775f")
+MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 
 TEST_TEMP_EVENT_APPLY_URL = (
@@ -67,12 +72,6 @@ TEST_FOOD_PREMISES_APPLY_FORM_URL = (
     f"/{SERVICE_SLUG}/{FOOD_PREMISES_APPLICATION_SLUG}/"
     f"{TEST_AUTH_SLUG}/{TEST_INTERACTION}-{TEST_INTERACTION_SUB_ID}/form"
 )
-
-TEST_UUID = UUID("f47ac10b-58cc-4372-a567-0e02b2c3d479")
-
-TEST_OBJECT_ID = ObjectId("50c8520393867870cb0d775f")
-
-MOCK_PDF_CONTENT = b"%PDF-1.4 fake pdf content"
 
 
 @pytest.fixture
@@ -295,6 +294,14 @@ TEST_LICENCE = Licence(
     ],
 )
 
+TEST_PAYMENT_ACCOUNT = PaymentAccount(
+    name="Test Payment Account",
+    provider_specific_code_A="CODE_A",
+    provider_specific_code_B="CODE_B",
+    provider_specific_code_C="CODE_C",
+    provider_specific_code_D="CODE_D",
+    account_id=TEST_OBJECT_ID,
+)
 
 TEST_CUSTOMISATION_VARIABLE_FEE = Customisation(
     is_postal_allowed=False,
@@ -317,8 +324,9 @@ TEST_CUSTOMISATION_FIXED_FEE = Customisation(
     is_processing_days_working_days=True,
     has_tacit_consent=False,
     created_at=timezone.now(),
-    fixed_fee_amount=PaymentAmount(pence=500),
     is_fee_required=True,
+    fixed_fee_amount=PaymentAmount(pence=500),
+    payment_account=TEST_PAYMENT_ACCOUNT.name,
     legislation_name="test-legislation",
     introduction_text="test-introduction",
     declarations=["test-declaration1", "test-declaration2"],
@@ -427,7 +435,7 @@ TEST_DEPARTMENT = Department(
 TEST_LICENCE_APPLICATION = LicenceApplication(
     _id=TEST_OBJECT_ID,
     applicant_email="test@email.com",
-    authority=TEST_AUTHORITY.full_name,
+    authority=TEST_AUTHORITY.url_slug,
     licence=TEST_LICENCE.url_slug,
     has_supporting_documents_online=True,
     application_pdf=SupportingDocument(
@@ -465,6 +473,13 @@ TEST_PAYMENT = Payment(
     transaction_id="test transaction id",
     callback_url="https://example.com",
     request_url="https://example.com",
+)
+
+
+TEST_AUTHORITY_PAYMENT_ACCOUNT = AuthorityPaymentAccount(
+    authority_url_slug_id=TEST_AUTHORITY.url_slug,
+    payment_provider=PaymentProviders.WORLDPAY.value,
+    accounts=[TEST_PAYMENT_ACCOUNT],
 )
 
 
@@ -528,6 +543,13 @@ def mock_get_details(mocker):
 
 
 @pytest.fixture
+def mock_create_payment(mocker):
+    yield mocker.patch(
+        "citizen_frontend.controllers.application_uploaded.PaymentService.create_payment", return_value=TEST_PAYMENT
+    )
+
+
+@pytest.fixture
 def session_client(client, settings):
     settings.SESSION_ENGINE = "django.contrib.sessions.backends.cache"
     session = client.session
@@ -543,3 +565,8 @@ def mock_virus_scanner(mocker):
     mocker.patch.object(scanner, "connection", return_value=mock_connection)
     mocker.patch.object(scanner, "is_available", return_value=True)
     yield scanner
+
+
+@pytest.fixture
+def mock_get_authority_payment_account_by_authority(mocker):
+    yield mocker.patch.object(AuthorityPaymentAccount, "get_authority_payment_account_by_authority")

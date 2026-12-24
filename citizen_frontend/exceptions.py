@@ -9,10 +9,6 @@ class DocumentDBError(Exception):
     pass
 
 
-class LicenceLookupError(Exception):
-    pass
-
-
 class DocumentStorageError(Exception):
     pass
 
@@ -42,4 +38,16 @@ class FormNotPublishedException(Exception):
 
 
 class LicenceSubmissionError(Exception):
+    pass
+
+
+class LicenceLookupError(Exception):
+    pass
+
+
+class DepartmentError(Exception):
+    pass
+
+
+class PaymentServiceError(Exception):
     pass
