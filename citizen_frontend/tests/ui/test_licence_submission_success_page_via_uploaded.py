@@ -10,6 +10,7 @@ from conftest import (
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
 )
+from django.urls import reverse
 
 
 @pytest.fixture(autouse=True)
@@ -18,8 +19,8 @@ def setup_success_page(session_client, mock_get_department):
 
 
 @pytest.fixture
-def test_uploaded_success_url(live_server):
-    return f"{live_server.url}/apply-for-a-licence/uploaded?id=ApplicationRef1"
+def test_uploaded_success_url():
+    return reverse("application_uploaded", query={"id": "ApplicationRef1"})
 
 
 @pytest.fixture

@@ -1,46 +1,36 @@
 import datetime
+import json
 import logging
 import uuid
-from dataclasses import dataclass
+from io import BytesIO
 
 from common.enums.countries import Countries
-from common.models.authority import Authority
-from common.models.interaction_customisation import Customisation
-from common.models.licence import Licence, LicenceInteraction
-from common.models.licence_application import SupportingDocument
+from common.models.licence_application import Application, ApplicationStatus, LicenceApplication, SupportingDocument
 from common.models.shared_models import SupportingDocumentDefinition
 from common.services.virus_scanner import ScanResult, VirusScanner
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import DatabaseError
 from django.utils import timezone
 from govuk_bank_holidays.bank_holidays import BankHolidays
 
 from citizen_frontend.exceptions import (
-    DataIntegrityError,
-    DocumentDBError,
     DocumentStorageError,
     LicenceSubmissionError,
 )
-from citizen_frontend.repository.licence_application_repository import LicenceApplicationRepository
 from citizen_frontend.services.document_storage import S3Service
+from citizen_frontend.services.pdf_generation.apto_pdf_provider import get_pdf_provider
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-@dataclass
-class Application:
-    files: dict[str, SimpleUploadedFile]
-    email: str
-    authority: Authority
-    licence: Licence
-    customisation: Customisation
-    interaction: LicenceInteraction
-    are_supporting_documents_online: bool
-
-
 class ApplicationSubmission:
     def __init__(self, application):
-        self.application = application
+        self.application: Application = application
+        self.customisation = application.customisation
+        self.authority = application.authority
+        self.application_upload = application.files["application_upload"]
         self.upload_id = str(uuid.uuid4())
         self.supporting_document_files = {
             key: file for key, file in self.application.files.items() if key.startswith("supporting_document_")
@@ -51,42 +41,88 @@ class ApplicationSubmission:
             Countries.WALES.value: "england-and-wales",
             Countries.SCOTLAND.value: "scotland",
         }
-        self.country = (
-            self.application.authority.countries[0] if self.application.authority.countries else Countries.ENGLAND.value
-        )
+        self.country = self.authority.countries[0] if self.authority.countries else Countries.ENGLAND.value
         self.bank_holidays = BankHolidays()
         self.holidays = self._set_holidays()
         self.expected_processing_date = self._calculate_expected_processing_date()
         self.document_store = S3Service()
-        self.licence_application_repository = LicenceApplicationRepository()
+        self.licence_application_repository = LicenceApplication
         self.virus_scanner = VirusScanner()
+        self.pdf_provider = get_pdf_provider()
+        self.pdf_provider_response: tuple[BytesIO, dict] | None = None
+        self.application_data_status = ApplicationStatus()
+        self.application_data: str = ""
 
     def submit(self) -> str:
         try:
             logger.info("Handling application submission")
 
-            application_document = self._upload_application_form(
-                application_file=self.application.files["application_upload"]
-            )
+            if self.customisation.is_variable_fee:
+                application_document = self._process_application_form_upload()
+
+            else:
+                application_document = self._upload_application_form(application_file=self.application_upload)
 
             supporting_documents = self._upload_supporting_documents()
+
+            fee = self._get_customisation_fee_pence()
 
             application_reference = self.licence_application_repository.create_new_licence_application(
                 application_submission=self.application,
                 application_document=application_document,
                 supporting_documents=supporting_documents,
                 expected_processing_date=self.expected_processing_date,
+                fee=fee,
+                application_status=self.application_data_status,
+                extracted_application_data=self.application_data,
             )
             return application_reference
-        except (DataIntegrityError, DocumentDBError, DocumentStorageError) as e:
+        except (DatabaseError, ValidationError, DocumentStorageError) as e:
             # TODO What gets logged here, how do we link submission/application to user, email...?
             raise LicenceSubmissionError(f"Failed to submit application: {e.args}") from e
 
-    def _upload_application_form(self, application_file) -> SupportingDocument:
+    def _process_application_form_upload(self) -> SupportingDocument:
+        logger.info("Processing variable fee customisation application")
+        scan_result = self.virus_scanner.scan_file(self.application_upload.file)
+
+        if scan_result != ScanResult.CLEAN:
+            raise LicenceSubmissionError("Virus scanning failed")
+
+        self.pdf_provider_response = self.pdf_provider.flatten_pdf(application=self.application_upload)
+
+        self.application_data_status.process_attempt_count = 1
+
+        if self.pdf_provider_response:
+            try:
+                application_document = self._upload_application_form(
+                    application_file=SimpleUploadedFile(
+                        name=self.application_upload.name,
+                        content=self.pdf_provider_response[0],
+                        content_type=self.application_upload.content_type,
+                    ),
+                )
+                self.application_data_status.is_data_available = True
+                self.application_data_status.is_processed = True
+                self.application_data = json.dumps(self.pdf_provider_response[1])
+            except LicenceSubmissionError as e:
+                logger.critical(e.args)
+                logger.critical("Received a virus from APTO call")
+                application_document = self._upload_application_form(
+                    application_file=self.application_upload,
+                    scan_result=scan_result,
+                )
+        else:
+            application_document = self._upload_application_form(
+                application_file=self.application_upload,
+                scan_result=scan_result,
+            )
+        return application_document
+
+    def _upload_application_form(self, application_file, scan_result: ScanResult | None = None) -> SupportingDocument:
         application_document = self._create_application_document(application_file)
         logger.info("Uploading application form")
 
-        self._upload_document(document=application_file, path=application_document._id)
+        self._upload_document(document=application_file, path=application_document._id, scan_result=scan_result)
 
         return application_document
 
@@ -94,16 +130,15 @@ class ApplicationSubmission:
         self,
     ) -> list[SupportingDocument]:
 
-        logger.info("Uploading supporting documents")
         supporting_document_object_entries = self._create_supporting_document_entry_objects()
-
+        logger.info("Uploading supporting documents")
         for _key, value in self.supporting_document_files.items():
             self._upload_document(document=value, path=f"{self.upload_id}/{value.name}")
 
         return supporting_document_object_entries
 
-    def _upload_document(self, document: SimpleUploadedFile, path: str):
-        result = self.virus_scanner.scan_file(document.file)
+    def _upload_document(self, document: SimpleUploadedFile, path: str, scan_result: ScanResult | None = None):
+        result = self.virus_scanner.scan_file(document.file) if scan_result is None else scan_result
         if result == ScanResult.CLEAN:
             document.file.seek(0)
             self.document_store.store_file(path=path, file=document.file, content_type=document.content_type)
@@ -111,18 +146,16 @@ class ApplicationSubmission:
             raise LicenceSubmissionError("Virus scanning failed")
 
     def _create_supporting_document_entry_objects(self) -> list[SupportingDocument]:
-
+        logger.info("Creating database application document for supporting documents")
         if not self.application.are_supporting_documents_online:
             return [
                 SupportingDocument(definition=supporting_document_definition)
-                for supporting_document_definition in self.application.customisation.supporting_document_definitions
+                for supporting_document_definition in self.customisation.supporting_document_definitions
             ]
 
         supporting_document_entries = []
 
-        for index, supporting_document_definition in enumerate(
-            self.application.customisation.supporting_document_definitions
-        ):
+        for index, supporting_document_definition in enumerate(self.customisation.supporting_document_definitions):
             file = self.supporting_document_files.get("supporting_document_" + str(index))
             if file:
                 entry = SupportingDocument(
@@ -137,6 +170,7 @@ class ApplicationSubmission:
         return supporting_document_entries
 
     def _create_application_document(self, application_file: SimpleUploadedFile) -> SupportingDocument:
+        logger.info("Creating database application document for application upload")
         return SupportingDocument(
             _id=f"{self.upload_id}/{application_file.name}",
             file_name=application_file.name,
@@ -152,13 +186,11 @@ class ApplicationSubmission:
     ) -> datetime.date:
 
         processing_days = (
-            self.application.customisation.number_of_days_to_process
-            if self.application.customisation.number_of_days_to_process
-            else 30
+            self.customisation.number_of_days_to_process if self.customisation.number_of_days_to_process else 30
         )
         expected_date = timezone.now().date()
 
-        if not self.application.customisation.is_processing_days_working_days:
+        if not self.customisation.is_processing_days_working_days:
             return expected_date + datetime.timedelta(days=processing_days)
 
         start_day = datetime.date.weekday(expected_date)
@@ -182,3 +214,19 @@ class ApplicationSubmission:
 
     def _set_holidays(self):
         return {holiday["date"] for holiday in self.bank_holidays.get_holidays(self.divisions.get(self.country))}
+
+    def _get_customisation_fee_pence(self) -> int:
+        if self.pdf_provider_response and self.customisation.is_variable_fee:
+            try:
+                logger.info("Attempting to extract fee from PDF provider response.")
+                return self.pdf_provider_response[1]["Root"]["CommonSections"]["PaymentDetails"]["Payment"]
+            except KeyError, TypeError:
+                logger.warning("PDF provider response did not contain fee details.")
+                return 0
+
+        has_fixed_fee_amount = self.customisation.fixed_fee_amount and self.customisation.fixed_fee_amount.pence > 0
+
+        if has_fixed_fee_amount:
+            return self.customisation.fixed_fee_amount.pence
+
+        return 0

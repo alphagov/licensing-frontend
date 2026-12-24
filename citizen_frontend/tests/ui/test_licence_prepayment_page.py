@@ -6,6 +6,7 @@ from conftest import (
     TEST_LICENCE,
     TEST_LICENCE_APPLICATION,
 )
+from django.urls import reverse
 
 
 @pytest.fixture(autouse=True)
@@ -14,8 +15,8 @@ def setup_prepayment_page(session_client, mock_get_details_return_values):
 
 
 @pytest.fixture
-def test_licence_application_prepayment_page_url(live_server):
-    return f"{live_server}/apply-for-a-licence/uploaded?id=ApplicationRef1"
+def test_licence_application_prepayment_page_url():
+    return reverse("application_uploaded", query={"id": "ApplicationRef1"})
 
 
 @pytest.fixture
