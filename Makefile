@@ -18,7 +18,7 @@ watch:
 	mise exec -- docker compose up --watch
 
 
-test-ui:start prepare
+test-ui:prepare
 	pytest citizen_frontend/tests/ui/ --ignore citizen_frontend/tests/ui/e2e
 
 kill:

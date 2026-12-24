@@ -45,10 +45,8 @@ def application_uploaded(request):
             return render(request, "citizen_frontend/licence_submission_success_page.html", page_context)
 
         if application.required_payment_amount and application.required_payment_amount.pence > 0:
-            callback_url = (
-                request.build_absolute_uri(reverse("payment_licence_callback"))
-                + "?id="
-                + application.application_reference_number
+            callback_url = request.build_absolute_uri(
+                reverse("payment_licence_callback", query={"id": application.application_reference_number})
             )
             payment = PaymentService().create_payment(licence, customisation, application, callback_url)
             return render(
